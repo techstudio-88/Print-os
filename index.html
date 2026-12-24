@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Print OS — Printing Studio Management</title>
+<meta name="description" content="Print OS — Complete printing shop management: orders, print queue, billing, inventory & admin."/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css"/>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230B0F19'/><text x='50' y='68' font-size='52' text-anchor='middle'>🖨️</text></svg>"/>
+</head>
+<body>
+<!-- Animated background -->
+<div class="bg-scene" aria-hidden="true">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
+  <div class="grid-overlay"></div>
+  <div class="cmyk-strip"><span class="c"></span><span class="m"></span><span class="y"></span><span class="k"></span></div>
+</div>
+
+<!-- Splash / Boot loader -->
+<div id="splash" class="splash">
+  <div class="splash-inner">
+    <div class="splash-logo">🖨️</div>
+    <div class="splash-title">PRINT <span>OS</span></div>
+    <div class="splash-sub">Printing Studio Management</div>
+    <div class="splash-bar"><div class="splash-fill"></div></div>
+    <div class="splash-pct" id="splashPct">0%</div>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="sidebar">
+    <div class="side-brand">
+      <div class="brand-logo">🖨️</div>
+      <div class="brand-text">
+        <div class="brand-name">PRINT <span>OS</span></div>
+        <div class="brand-sub" id="brandSub">Printing Studio</div>
+      </div>
+      <button class="icon-btn side-collapse" id="collapseBtn" title="Collapse sidebar">‹</button>
+    </div>
+
+    <div class="side-scroll">
+      <div class="side-section" id="sideSectionLabel">MAIN MENU</div>
+      <nav id="sideNav" class="side-nav"></nav>
+
+      <div class="side-section">QUICK ACTIONS</div>
+      <div class="side-quick">
+        <a href="#/new-order" class="quick-btn" data-nav="new-order"><span>＋</span> New Order</a>
+        <a href="#/queue" class="quick-btn" data-nav="queue"><span>▶</span> Print Queue</a>
+      </div>
+
+      <div class="side-card" id="sideCard">
+        <div class="side-card-icon">⚡</div>
+        <div class="side-card-title">Today's Goal</div>
+        <div class="side-card-sub"><span id="goalNow">₹0</span> / <span id="goalTarget">₹10,000</span></div>
+        <div class="mini-progress"><div id="goalBar" class="mini-progress-fill" style="width:0%"></div></div>
+        <div class="side-card-pct" id="goalPct">0% complete</div>
+      </div>
+    </div>
+
+    <div class="side-footer">
+      <a href="#/admin" class="admin-link" id="adminLink"><span class="lock-ico">🔐</span><span class="admin-link-text">Admin Panel</span><span class="admin-link-arrow">→</span></a>
+      <div class="side-user">
+        <div class="avatar" id="sideAvatar">A</div>
+        <div class="side-user-info"><div class="side-user-name" id="sideUserName">Admin</div><div class="side-user-role" id="sideUserRole">Shop Owner</div></div>
+        <span class="online-dot" title="Online"></span>
+      </div>
+    </div>
+  </aside>
+  <div id="sideOverlay" class="side-overlay"></div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- TASKBAR / TOPBAR -->
+    <header class="taskbar">
+      <div class="taskbar-left">
+        <button class="icon-btn menu-btn" id="menuBtn">☰</button>
+        <div>
+          <div class="taskbar-title" id="pageTitle">Dashboard</div>
+          <div class="taskbar-crumb" id="pageCrumb">Home / Dashboard</div>
+        </div>
+      </div>
+      <div class="taskbar-center">
+        <div class="search-box">
+          <span class="search-ico">⌕</span>
+          <input id="globalSearch" type="text" placeholder="Search orders, customers, jobs…  ( / )"/>
+          <kbd>/</kbd>
+        </div>
+      </div>
+      <div class="taskbar-right">
+        <div class="clock-box"><div class="clock-time" id="clockTime">--:--</div><div class="clock-date" id="clockDate">—</div></div>
+        <button class="icon-btn theme-btn" id="themeBtn" title="Toggle theme">☀️</button>
+        <div class="bell-wrap">
+          <button class="icon-btn" id="bellBtn">🔔<span class="bell-badge" id="bellBadge">3</span></button>
+          <div class="bell-drop hidden" id="bellDrop"></div>
+        </div>
+        <button class="btn btn-primary btn-sm taskbar-new" onclick="location.hash='#/new-order'">＋ New Order</button>
+        <div class="avatar avatar-lg" id="topAvatar">A</div>
+      </div>
+    </header>
+
+    <!-- PAGE CONTENT -->
+    <main id="page" class="page"></main>
+
+    <footer class="app-footer">
+      <span>Print OS v2.0 · Made for modern print studios</span>
+      <span class="footer-cmyk"><i class="c"></i><i class="m"></i><i class="y"></i><i class="k"></i> CMYK Ready</span>
+    </footer>
+  </div>
+</div>
+
+<!-- Modal root -->
+<div id="modalRoot"></div>
+<!-- Toast root -->
+<div id="toastRoot" class="toast-root"></div>
+<!-- Confetti root -->
+<div id="confettiRoot" class="confetti-root"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
