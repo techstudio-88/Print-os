@@ -10,6 +10,54 @@ const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','
 const uid = p => p + Math.random().toString(36).slice(2,8).toUpperCase();
 const todayStr = () => new Date().toISOString().slice(0,10);
 
+/* ---------------- SVG icon system ---------------- */
+const ICONS = {
+  home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+  printer:'<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  box:'<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',
+  trending:'<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  settings:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  tag:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".8" fill="currentColor"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  wallet:'<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
+  alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  trash:'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+  play:'<path d="m6 4 14 8-14 8V4z"/>',
+  pause:'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  zap:'<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/>',
+  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  palette:'<circle cx="13.5" cy="6.5" r=".8" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".8" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".8" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  trophy:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+};
+function icon(name){ return `<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||''}</svg></span>`; }
+
 /* ---------------- Seed data ---------------- */
 const SEED_PRODUCTS = [
   {id:'p1', name:'Visiting Cards', ico:'🪪', price:299, unit:'100 pcs', time:'24 hrs'},
@@ -276,25 +324,25 @@ function donutChart(parts){
 
 /* ---------------- Sidebar / nav ---------------- */
 const MAIN_NAV = [
-  {id:'dashboard', ico:'🏠', label:'Dashboard', hash:'#/dashboard'},
-  {id:'new-order', ico:'➕', label:'New Order', hash:'#/new-order'},
-  {id:'orders', ico:'🧾', label:'Orders', hash:'#/orders'},
-  {id:'queue', ico:'🖨️', label:'Print Queue', hash:'#/queue'},
-  {id:'customers', ico:'👥', label:'Customers', hash:'#/customers'},
-  {id:'inventory', ico:'📦', label:'Inventory', hash:'#/inventory'},
-  {id:'billing', ico:'💳', label:'Billing', hash:'#/billing'},
-  {id:'reports', ico:'📊', label:'Reports', hash:'#/reports'},
-  {id:'settings', ico:'⚙️', label:'Settings', hash:'#/settings'},
+  {id:'dashboard', ico:'home', label:'Dashboard', hash:'#/dashboard'},
+  {id:'new-order', ico:'plus', label:'New Order', hash:'#/new-order'},
+  {id:'orders', ico:'receipt', label:'Orders', hash:'#/orders'},
+  {id:'queue', ico:'printer', label:'Print Queue', hash:'#/queue'},
+  {id:'customers', ico:'users', label:'Customers', hash:'#/customers'},
+  {id:'inventory', ico:'box', label:'Inventory', hash:'#/inventory'},
+  {id:'billing', ico:'card', label:'Billing', hash:'#/billing'},
+  {id:'reports', ico:'chart', label:'Reports', hash:'#/reports'},
+  {id:'settings', ico:'settings', label:'Settings', hash:'#/settings'},
 ];
 const ADMIN_NAV = [
-  {id:'admin', ico:'🛡️', label:'Admin Dashboard', hash:'#/admin'},
-  {id:'admin-orders', ico:'🧾', label:'All Orders', hash:'#/admin/orders'},
-  {id:'admin-pricing', ico:'🏷️', label:'Pricing / Rate Card', hash:'#/admin/pricing'},
-  {id:'admin-printers', ico:'🖨️', label:'Printers', hash:'#/admin/printers'},
-  {id:'admin-staff', ico:'👥', label:'Staff & Users', hash:'#/admin/staff'},
-  {id:'admin-inventory', ico:'📦', label:'Inventory Control', hash:'#/admin/inventory'},
-  {id:'admin-logs', ico:'📜', label:'Activity Logs', hash:'#/admin/logs'},
-  {id:'admin-settings', ico:'⚙️', label:'System Settings', hash:'#/admin/settings'},
+  {id:'admin', ico:'shield', label:'Admin Dashboard', hash:'#/admin'},
+  {id:'admin-orders', ico:'receipt', label:'All Orders', hash:'#/admin/orders'},
+  {id:'admin-pricing', ico:'tag', label:'Pricing / Rate Card', hash:'#/admin/pricing'},
+  {id:'admin-printers', ico:'printer', label:'Printers', hash:'#/admin/printers'},
+  {id:'admin-staff', ico:'users', label:'Staff & Users', hash:'#/admin/staff'},
+  {id:'admin-inventory', ico:'box', label:'Inventory Control', hash:'#/admin/inventory'},
+  {id:'admin-logs', ico:'list', label:'Activity Logs', hash:'#/admin/logs'},
+  {id:'admin-settings', ico:'settings', label:'System Settings', hash:'#/admin/settings'},
 ];
 function currentRoute(){
   const h = location.hash.replace('#','') || '/dashboard';
@@ -307,10 +355,10 @@ function renderSidebar(){
   const queueCount = state.orders.filter(o=>['Pending','In Queue','Printing'].includes(o.status)).length;
   $('#sideNav').innerHTML = nav.map((n,i)=>`
     <a href="${n.hash}" class="nav-item ${route===n.id||(n.id==='admin'&&route==='admin')?'active':''}" style="animation:fadeUp .4s ${i*0.04}s both">
-      <span class="nav-ico">${n.ico}</span><span class="nav-label">${n.label}</span>
+      <span class="nav-ico">${icon(n.ico)}</span><span class="nav-label">${n.label}</span>
       ${n.id==='queue'&&queueCount?`<span class="nav-badge">${queueCount}</span>`:''}
       ${n.id==='admin-orders'?`<span class="nav-badge">${state.orders.length}</span>`:''}
-    </a>`).join('') + (inAdmin?`<a href="#/dashboard" class="nav-item" style="animation:fadeUp .4s .3s both"><span class="nav-ico">↩️</span><span class="nav-label">Back to App</span></a>`:'');
+    </a>`).join('') + (inAdmin?`<a href="#/dashboard" class="nav-item" style="animation:fadeUp .4s .3s both"><span class="nav-ico">${icon('logout')}</span><span class="nav-label">Back to App</span></a>`:'');
   $('#sideSectionLabel').textContent = inAdmin ? 'ADMIN PANEL' : 'MAIN MENU';
   $('#brandSub').textContent = inAdmin ? 'Admin Console' : (state.shop.tagline || 'Your Trusted Local Vendor');
   $('#adminLink').style.display = inAdmin ? 'none' : 'flex';
@@ -351,43 +399,43 @@ function pageDashboard(){
   return `
   <div class="page-head reveal" style="--d:0">
     <div><h1>Namaste, <span class="grad-text">${esc(state.shop.owner)}</span> 👋</h1><p>Here's what's happening at ${esc(state.shop.name)} today.</p></div>
-    <div class="head-actions"><button class="btn" onclick="location.hash='#/reports'">📊 Reports</button><button class="btn btn-primary" onclick="location.hash='#/new-order'">＋ New Order</button></div>
+    <div class="head-actions"><button class="btn" onclick="location.hash='#/reports'">${icon('chart')} Reports</button><button class="btn btn-primary" onclick="location.hash='#/new-order'">${icon('plus')} New Order</button></div>
   </div>
 
   <div class="stats-grid">
     <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444">
-      <div class="stat-top"><div class="stat-ico">💰</div><span class="stat-delta delta-up">▲ 18%</span></div>
+      <div class="stat-top"><div class="stat-ico">${icon('wallet')}</div><span class="stat-delta delta-up">▲ 18%</span></div>
       <div class="stat-val" data-count="${rev}" data-prefix="₹">₹0</div><div class="stat-label">Today's Revenue</div>
     </div>
     <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626">
-      <div class="stat-top"><div class="stat-ico">🧾</div><span class="stat-delta delta-up">▲ 12%</span></div>
+      <div class="stat-top"><div class="stat-ico">${icon('receipt')}</div><span class="stat-delta delta-up">▲ 12%</span></div>
       <div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div>
     </div>
     <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C">
-      <div class="stat-top"><div class="stat-ico">🖨️</div><span class="stat-delta delta-up">${printing.length} live</span></div>
+      <div class="stat-top"><div class="stat-ico">${icon('printer')}</div><span class="stat-delta delta-up">${printing.length} live</span></div>
       <div class="stat-val" data-count="${active.length}">0</div><div class="stat-label">Active Jobs</div>
     </div>
     <div class="card stat-card reveal" style="--d:4;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A">
-      <div class="stat-top"><div class="stat-ico">✅</div><span class="stat-delta delta-up">${ready.length} ready</span></div>
+      <div class="stat-top"><div class="stat-ico">${icon('check')}</div><span class="stat-delta delta-up">${ready.length} ready</span></div>
       <div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Delivered').length}">0</div><div class="stat-label">Delivered Today</div>
     </div>
   </div>
 
   <div class="grid-2">
     <div class="card reveal" style="--d:5">
-      <div class="card-title">📈 Revenue — This Week</div><div class="card-sub">Daily earnings across all services</div>
+      <div class="card-title">${icon('trending')} Revenue — This Week</div><div class="card-sub">Daily earnings across all services</div>
       <div class="chart-wrap">${lineChart(state.revenue)}</div>
       <div class="legend"><span class="legend-item"><span class="legend-dot" style="background:#DC2626"></span>Revenue</span><span class="legend-item"><span class="legend-dot" style="background:#EF4444"></span>Growth +24%</span></div>
     </div>
     <div class="card reveal" style="--d:6">
-      <div class="card-title">🎯 Order Status</div><div class="card-sub">Live breakdown of all jobs</div>
+      <div class="card-title">${icon('target')} Order Status</div><div class="card-sub">Live breakdown of all jobs</div>
       ${donutChart(counts)}
     </div>
   </div>
 
   <div class="grid-2">
     <div class="card reveal" style="--d:7">
-      <div class="card-title">🔥 Live Print Queue</div><div class="card-sub">${printing.length} job(s) printing right now</div>
+      <div class="card-title">${icon('flame')} Live Print Queue</div><div class="card-sub">${printing.length} job(s) printing right now</div>
       <div class="queue-list" style="margin-top:14px">
         ${active.slice(0,4).map((o,i)=>`
         <div class="queue-item ${o.status==='Printing'?'printing':''}" style="animation-delay:${i*0.08}s">
@@ -402,13 +450,13 @@ function pageDashboard(){
     </div>
     <div>
       <div class="card reveal" style="--d:8;margin-bottom:16px">
-        <div class="card-title">🖨️ Printer Status</div>
+        <div class="card-title">${icon('printer')} Printer Status</div>
         <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
-        ${state.printers.slice(0,4).map(p=>`<div style="display:flex;align-items:center;gap:10px"><span style="font-size:20px">${p.status==='Offline'?'⚪':'🖨️'}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">${esc(p.name)}</div><div style="font-size:11.5px;color:var(--muted)">${esc(p.type)} · ${p.jobs} jobs</div></div><span class="pill pill-${p.status.toLowerCase()}">${p.status}</span></div>`).join('')}
+        ${state.printers.slice(0,4).map(p=>`<div style="display:flex;align-items:center;gap:10px"><span class="p-mini">${icon('printer')}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">${esc(p.name)}</div><div style="font-size:11.5px;color:var(--muted)">${esc(p.type)} · ${p.jobs} jobs</div></div><span class="pill pill-${p.status.toLowerCase()}">${p.status}</span></div>`).join('')}
         </div>
       </div>
       <div class="card reveal" style="--d:9">
-        <div class="card-title">⚠️ Low Stock Alerts</div>
+        <div class="card-title">${icon('alert')} Low Stock Alerts</div>
         <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
         ${lowStock.length?lowStock.map(i=>`<div style="display:flex;align-items:center;gap:10px"><span style="font-size:20px">${i.ico}</span><div style="flex:1"><div style="font-weight:700;font-size:13px">${esc(i.name)}</div><div style="font-size:11.5px;color:var(--muted)">${i.stock} ${i.unit} left</div></div><span class="pill pill-low">Low</span></div>`).join(''):'<p style="color:var(--muted);font-size:13px">✅ Stock levels healthy.</p>'}
         </div>
@@ -417,7 +465,7 @@ function pageDashboard(){
   </div>
 
   <div class="card reveal" style="--d:10">
-    <div class="card-title">🧾 Recent Orders</div><div class="card-sub">Latest jobs across the studio</div>
+    <div class="card-title">${icon('receipt')} Recent Orders</div><div class="card-sub">Latest jobs across the studio</div>
     <div class="table-wrap" style="margin-top:14px"><table>
       <thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Qty</th><th>Amount</th><th>Status</th><th>Progress</th></tr></thead>
       <tbody>${state.orders.slice(0,5).map(o=>`<tr><td class="mono">${o.id}</td><td><b>${esc(o.customer)}</b></td><td>${o.ico} ${esc(o.product)}</td><td>${o.qty}</td><td class="mono" style="color:var(--cyan)">${money(o.amount)}</td><td>${statusPill(o.status)}</td><td>${progressBar(o.progress)}</td></tr>`).join('')}</tbody>
@@ -430,7 +478,7 @@ function pageNewOrder(){
   newOrderSel = { product:null, qty:1, customer:'', phone:'', file:null };
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Create <span class="grad-text">New Order</span></h1><p>Pick a product, set quantity, upload design file — done in seconds.</p></div></div>
-  <div class="grid-2" style="grid-template-columns:1.7fr 1fr;align-items:start">
+  <div class="order-layout">
     <div>
       <div class="card reveal" style="--d:1;margin-bottom:16px">
         <div class="card-title">1️⃣ Choose Product</div><div class="card-sub">Tap a service to select it</div>
@@ -452,14 +500,14 @@ function pageNewOrder(){
       <div class="card reveal" style="--d:3">
         <div class="card-title">3️⃣ Upload Design File</div><div class="card-sub">PDF, JPG, PNG, CDR — max 50 MB</div>
         <div class="dropzone" id="dropzone" style="margin-top:14px" onclick="document.getElementById('fileInput').click()">
-          <div class="dz-ico">📁</div><b>Drag & drop your file here</b><p>or click to browse from your device</p>
+          <div class="dz-ico">${icon('upload')}</div><b>Drag & drop your file here</b><p>or click to browse from your device</p>
           <input type="file" id="fileInput" hidden accept=".pdf,.jpg,.jpeg,.png,.cdr,.ai,.psd"/>
         </div>
         <div id="fileList"></div>
       </div>
     </div>
-    <div class="card reveal" style="--d:4;position:sticky;top:90px">
-      <div class="card-title">🧮 Live Bill</div><div class="card-sub">Auto-calculated as you type</div>
+    <div class="card reveal order-bill" style="--d:4;position:sticky;top:90px">
+      <div class="card-title">${icon('receipt')} Live Bill</div><div class="card-sub">Auto-calculated as you type</div>
       <div class="big-total" id="billTotal">₹0</div>
       <div class="bill-box">
         <div class="bill-row"><span>Product</span><b id="billProduct" style="color:var(--text)">—</b></div>
@@ -469,7 +517,7 @@ function pageNewOrder(){
         <div class="bill-row"><span>GST (18%)</span><span id="billGst">₹0</span></div>
         <div class="bill-row total"><span>Total</span><span class="amt" id="billGrand">₹0</span></div>
       </div>
-      <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center;margin-top:16px" onclick="placeOrder()">🖨️ Place Order & Send to Queue</button>
+      <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center;margin-top:16px" onclick="placeOrder()">${icon('printer')} Place Order & Send to Queue</button>
       <p style="text-align:center;color:var(--muted);font-size:12px;margin-top:10px">Advance payment can be collected at counter.</p>
     </div>
   </div>`;
@@ -516,9 +564,9 @@ window.selectProduct = selectProduct; window.updateBill = updateBill; window.pla
 function pageOrders(){
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>All <span class="grad-text">Orders</span></h1><p>${state.orders.length} orders · manage status & progress</p></div>
-  <div class="head-actions"><button class="btn btn-primary" onclick="location.hash='#/new-order'">＋ New Order</button></div></div>
+  <div class="head-actions"><button class="btn btn-primary" onclick="location.hash='#/new-order'">${icon('plus')} New Order</button></div></div>
   <div class="toolbar reveal" style="--d:1">
-    <div class="search-box"><span>⌕</span><input id="orderSearch" placeholder="Search by ID, customer, product…" oninput="filterOrders()"/></div>
+    <div class="search-box"><span class="search-ico">${icon('search')}</span><input id="orderSearch" placeholder="Search by ID, customer, product…" oninput="filterOrders()"/></div>
     ${['All','Pending','In Queue','Printing','Ready','Delivered','Cancelled'].map(s=>`<button class="chip ${s==='All'?'active':''}" data-f="${s}" onclick="setOrderFilter('${s}',this)">${s}</button>`).join('')}
   </div>
   <div class="table-wrap reveal" style="--d:2"><table>
@@ -528,13 +576,13 @@ function pageOrders(){
 }
 let orderFilter = 'All';
 function ordersRows(list){
-  if(!list.length) return `<tr><td colspan="8"><div class="empty"><span class="e-ico">🔍</span><h3>No orders found</h3><p>Try a different search or filter.</p></div></td></tr>`;
+  if(!list.length) return `<tr><td colspan="8"><div class="empty"><span class="e-ico">${icon('search')}</span><h3>No orders found</h3><p>Try a different search or filter.</p></div></td></tr>`;
   return list.map((o,i)=>`<tr style="animation-delay:${i*0.04}s">
     <td class="mono">${o.id}</td><td><b>${esc(o.customer)}</b></td><td>${o.ico} ${esc(o.product)}</td><td>${o.qty}</td>
     <td class="mono" style="color:var(--cyan)">${money(o.amount)}</td>
     <td><select class="status-select" onchange="changeStatus('${o.id}',this.value)">${['Pending','In Queue','Printing','Ready','Delivered','Cancelled'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></td>
     <td>${progressBar(o.progress)}<span class="mono" style="font-size:11px;color:var(--muted)">${o.progress}%</span></td>
-    <td><div class="row-actions"><button class="mini-btn" onclick="viewInvoice('${o.id}')">🧾 Bill</button><button class="mini-btn danger" onclick="deleteOrder('${o.id}')">🗑</button></div></td></tr>`).join('');
+    <td><div class="row-actions"><button class="mini-btn" onclick="viewInvoice('${o.id}')">${icon('receipt')} Bill</button><button class="mini-btn danger" onclick="deleteOrder('${o.id}')">${icon('trash')}</button></div></td></tr>`).join('');
 }
 function filterOrders(){
   const body = $('#ordersBody'); if(!body) return;
@@ -562,14 +610,14 @@ function pageQueue(){
   const q = state.orders.filter(o=>['Pending','In Queue','Printing','Ready'].includes(o.status));
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Print <span class="grad-text">Queue</span></h1><p>${q.length} jobs waiting · live simulation engine</p></div>
-  <div class="head-actions"><button class="btn" onclick="simulateQueue()">▶ Simulate Printing</button><button class="btn btn-primary" onclick="location.hash='#/new-order'">＋ Add Job</button></div></div>
+  <div class="head-actions"><button class="btn" onclick="simulateQueue()">${icon('play')} Simulate Printing</button><button class="btn btn-primary" onclick="location.hash='#/new-order'">${icon('plus')} Add Job</button></div></div>
   <div class="grid-3">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">⏳</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Pending').length}">0</div><div class="stat-label">Pending</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#F87171,#DC2626);--sc2:#F87171"><div class="stat-top"><div class="stat-ico">📥</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='In Queue').length}">0</div><div class="stat-label">In Queue</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">🖨️</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Printing').length}">0</div><div class="stat-label">Printing Now</div></div>
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('clock')}</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Pending').length}">0</div><div class="stat-label">Pending</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#F87171,#DC2626);--sc2:#F87171"><div class="stat-top"><div class="stat-ico">${icon('inbox')}</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='In Queue').length}">0</div><div class="stat-label">In Queue</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">${icon('printer')}</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Printing').length}">0</div><div class="stat-label">Printing Now</div></div>
   </div>
   <div class="card reveal" style="--d:4">
-    <div class="card-title">🗂️ Job Queue</div><div class="card-sub">Jobs auto-advance when printing completes</div>
+    <div class="card-title">${icon('layers')} Job Queue</div><div class="card-sub">Jobs auto-advance when printing completes</div>
     <div class="queue-list" style="margin-top:16px" id="queueList">
     ${q.length?q.map((o,i)=>`
       <div class="queue-item ${o.status==='Printing'?'printing':''}" data-qid="${o.id}" style="animation-delay:${i*0.07}s">
@@ -580,11 +628,11 @@ function pageQueue(){
           <div style="margin-top:9px;display:flex;align-items:center;gap:10px">${progressBar(o.progress)}<span class="mono" style="font-size:12px;color:var(--cyan)">${o.progress}%</span></div>
         </div>
         <div class="queue-side">
-          <div class="printer-anim">${o.status==='Printing'?'🖨️':'⏸️'}<div class="paper-out"></div></div>
+          <div class="printer-anim">${o.status==='Printing'?icon('printer'):icon('pause')}<div class="paper-out"></div></div>
           <div style="margin-top:8px">${statusPill(o.status)}</div>
           <div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end">
-            ${o.status!=='Printing'?`<button class="mini-btn" onclick="startJob('${o.id}')">▶ Start</button>`:''}
-            <button class="mini-btn" onclick="viewInvoice('${o.id}')">🧾</button>
+            ${o.status!=='Printing'?`<button class="mini-btn" onclick="startJob('${o.id}')">${icon('play')} Start</button>`:''}
+            <button class="mini-btn" onclick="viewInvoice('${o.id}')">${icon('receipt')}</button>
           </div>
         </div>
       </div>`).join(''):'<div class="empty"><span class="e-ico">🎉</span><h3>Queue is empty!</h3><p>Place a new order to start printing.</p></div>'}
@@ -625,8 +673,8 @@ window.startJob=startJob; window.simulateQueue=simulateQueue;
 function pageCustomers(){
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Our <span class="grad-text">Customers</span></h1><p>${state.customers.length} registered customers</p></div>
-  <div class="head-actions"><button class="btn btn-primary" onclick="customerModal()">＋ Add Customer</button></div></div>
-  <div class="toolbar reveal" style="--d:1"><div class="search-box"><span>⌕</span><input id="custSearch" placeholder="Search customers…" oninput="filterCustomers()"/></div></div>
+  <div class="head-actions"><button class="btn btn-primary" onclick="customerModal()">${icon('plus')} Add Customer</button></div></div>
+  <div class="toolbar reveal" style="--d:1"><div class="search-box"><span class="search-ico">${icon('search')}</span><input id="custSearch" placeholder="Search customers…" oninput="filterCustomers()"/></div></div>
   <div class="grid-3" id="custGrid">${customerCards(state.customers)}</div>`;
 }
 function customerCards(list){
@@ -642,19 +690,19 @@ function customerCards(list){
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
       <span style="font-size:12px;color:var(--muted)">Last order: ${esc(c.last)}</span>
-      <div class="row-actions"><button class="mini-btn" onclick="location.hash='#/new-order'">＋ Order</button><button class="mini-btn danger" onclick="deleteCustomer('${c.id}')">🗑</button></div>
+      <div class="row-actions"><button class="mini-btn" onclick="location.hash='#/new-order'">${icon('plus')} Order</button><button class="mini-btn danger" onclick="deleteCustomer('${c.id}')">${icon('trash')}</button></div>
     </div>
   </div>`).join('');
 }
 function filterCustomers(){ const q=($('#custSearch').value||'').toLowerCase(); $('#custGrid').innerHTML = customerCards(state.customers.filter(c=>(c.name+c.phone).toLowerCase().includes(q))); }
 function customerModal(){
-  openModal(`${modalHead('➕ Add Customer')}
+  openModal(`${modalHead(icon('plus')+' Add Customer')}
     <div class="form-grid">
       <div class="field"><label>Full Name *</label><input id="cmName" placeholder="Customer name"/></div>
       <div class="field"><label>Phone</label><input id="cmPhone" placeholder="98765 43210"/></div>
       <div class="field" style="grid-column:1/-1"><label>Email</label><input id="cmEmail" placeholder="email@example.com"/></div>
     </div>
-    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveCustomer()">Save Customer</button></div>`);
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveCustomer()">${icon('save')} Save Customer</button></div>`);
 }
 function saveCustomer(){
   const name = $('#cmName').value.trim(); if(!name){ toast('Name is required','error','⚠️'); return; }
@@ -668,11 +716,11 @@ window.filterCustomers=filterCustomers; window.customerModal=customerModal; wind
 function pageInventory(){
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Material <span class="grad-text">Inventory</span></h1><p>Paper, ink, vinyl & consumables stock</p></div>
-  <div class="head-actions"><button class="btn btn-primary" onclick="restockModal()">📥 Restock Item</button></div></div>
+  <div class="head-actions"><button class="btn btn-primary" onclick="restockModal()">${icon('upload')} Restock Item</button></div></div>
   <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">📦</div></div><div class="stat-val" data-count="${state.inventory.length}">0</div><div class="stat-label">Total Items</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">⚠️</div></div><div class="stat-val" data-count="${state.inventory.filter(i=>i.stock<=i.min).length}">0</div><div class="stat-label">Low Stock</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">💰</div></div><div class="stat-val" data-count="${state.inventory.reduce((a,i)=>a+i.stock*i.price,0)}" data-prefix="₹">₹0</div><div class="stat-label">Stock Value</div></div>
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">${icon('box')}</div></div><div class="stat-val" data-count="${state.inventory.length}">0</div><div class="stat-label">Total Items</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('alert')}</div></div><div class="stat-val" data-count="${state.inventory.filter(i=>i.stock<=i.min).length}">0</div><div class="stat-label">Low Stock</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div></div><div class="stat-val" data-count="${state.inventory.reduce((a,i)=>a+i.stock*i.price,0)}" data-prefix="₹">₹0</div><div class="stat-label">Stock Value</div></div>
   </div>
   <div class="table-wrap reveal" style="--d:4"><table>
     <thead><tr><th>Item</th><th>Stock</th><th>Level</th><th>Unit Price</th><th>Status</th><th>Adjust</th></tr></thead>
@@ -690,7 +738,7 @@ function adjustStock(id, d){
   toast(`${i.name}: ${i.stock} ${i.unit}`, 'info', i.ico);
 }
 function restockModal(){
-  openModal(`${modalHead('📥 Restock / Add Item')}
+  openModal(`${modalHead(icon('upload')+' Restock / Add Item')}
     <div class="form-grid">
       <div class="field"><label>Item Name</label><input id="rsName" placeholder="e.g. A4 Paper"/></div>
       <div class="field"><label>Icon (emoji)</label><input id="rsIco" placeholder="📄" maxlength="2"/></div>
@@ -699,7 +747,7 @@ function restockModal(){
       <div class="field"><label>Unit Price (₹)</label><input id="rsPrice" type="number" value="100"/></div>
       <div class="field"><label>Min Level</label><input id="rsMin" type="number" value="10"/></div>
     </div>
-    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveRestock()">Add Item</button></div>`);
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveRestock()">${icon('plus')} Add Item</button></div>`);
 }
 function saveRestock(){
   const name=$('#rsName').value.trim(); if(!name){toast('Item name required','error','⚠️');return;}
@@ -714,22 +762,22 @@ function pageBilling(){
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Billing & <span class="grad-text">Invoices</span></h1><p>Generate GST invoices and print receipts</p></div></div>
   <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">💰</div></div><div class="stat-val" data-count="${total}" data-prefix="₹">₹0</div><div class="stat-label">Total Billed</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">🧾</div></div><div class="stat-val" data-count="${delivered.length}">0</div><div class="stat-label">Invoices Issued</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">🏦</div></div><div class="stat-val" data-count="${Math.round(total*0.18)}" data-prefix="₹">₹0</div><div class="stat-label">GST Collected</div></div>
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div></div><div class="stat-val" data-count="${total}" data-prefix="₹">₹0</div><div class="stat-label">Total Billed</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('receipt')}</div></div><div class="stat-val" data-count="${delivered.length}">0</div><div class="stat-label">Invoices Issued</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div></div><div class="stat-val" data-count="${Math.round(total*0.18)}" data-prefix="₹">₹0</div><div class="stat-label">GST Collected</div></div>
   </div>
   <div class="card reveal" style="--d:4">
-    <div class="card-title">🧾 All Invoices</div><div class="card-sub">Click Bill to view & print the invoice</div>
+    <div class="card-title">${icon('receipt')} All Invoices</div><div class="card-sub">Click Bill to view & print the invoice</div>
     <div class="table-wrap" style="margin-top:14px"><table>
       <thead><tr><th>Invoice</th><th>Customer</th><th>Product</th><th>Amount (incl. GST)</th><th>Status</th><th></th></tr></thead>
-      <tbody>${state.orders.map((o,i)=>`<tr style="animation-delay:${i*0.03}s"><td class="mono">INV-${o.id}</td><td><b>${esc(o.customer)}</b></td><td>${o.ico} ${esc(o.product)}</td><td class="mono" style="color:var(--cyan)">${money(o.amount)}</td><td>${statusPill(o.status)}</td><td><button class="mini-btn" onclick="viewInvoice('${o.id}')">🧾 View / Print</button></td></tr>`).join('')}</tbody>
+      <tbody>${state.orders.map((o,i)=>`<tr style="animation-delay:${i*0.03}s"><td class="mono">INV-${o.id}</td><td><b>${esc(o.customer)}</b></td><td>${o.ico} ${esc(o.product)}</td><td class="mono" style="color:var(--cyan)">${money(o.amount)}</td><td>${statusPill(o.status)}</td><td><button class="mini-btn" onclick="viewInvoice('${o.id}')">${icon('receipt')} View / Print</button></td></tr>`).join('')}</tbody>
     </table></div>
   </div>`;
 }
 function viewInvoice(id){
   const o = orderById(id); if(!o) return;
   const sub = Math.round(o.amount/1.18), gst = o.amount-sub;
-  openModal(`${modalHead('🧾 Invoice — INV-'+o.id)}
+  openModal(`${modalHead(icon('receipt')+' Invoice — INV-'+o.id)}
     <div class="invoice">
       <div class="inv-head"><div style="display:flex;gap:12px;align-items:center"><img src="${esc(state.shop.logo||'assets/logo.png')}" alt="logo" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #FEE2E2;background:#fff"/><div><h2>${esc(state.shop.name)}</h2><div style="font-size:12.5px;color:#475569">${esc(state.shop.tagline||'')}<br>${esc(state.shop.address)}<br>📞 ${esc(state.shop.phone)} · GSTIN: ${esc(state.shop.gst)}</div></div></div>
       <div style="text-align:right"><div style="font-family:var(--mono);font-weight:700">INV-${o.id}</div><div style="font-size:12.5px;color:#475569">${todayStr()}</div></div></div>
@@ -740,7 +788,7 @@ function viewInvoice(id){
       <div class="inv-total">TOTAL: ${money(o.amount)}</div>
       <p style="font-size:11.5px;color:#64748B;margin-top:12px;text-align:center">Thank you for your business! · Print OS</p>
     </div>
-    <div class="modal-foot"><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="window.print()">🖨️ Print Invoice</button></div>`, true);
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="window.print()">${icon('printer')} Print Invoice</button></div>`, true);
 }
 window.viewInvoice=viewInvoice;
 
@@ -751,20 +799,20 @@ function pageReports(){
   const maxTop = top[0]?.[1]||1;
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Business <span class="grad-text">Reports</span></h1><p>Insights, trends & top performers</p></div>
-  <div class="head-actions"><button class="btn" onclick="exportCSV()">⬇ Export CSV</button></div></div>
+  <div class="head-actions"><button class="btn" onclick="exportCSV()">${icon('download')} Export CSV</button></div></div>
   <div class="report-kpi">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">💰</div><span class="stat-delta delta-up">▲ 24%</span></div><div class="stat-val" data-count="${state.revenue.reduce((a,b)=>a+b,0)}" data-prefix="₹">₹0</div><div class="stat-label">Week Revenue</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">🧾</div><span class="stat-delta delta-up">▲ 12%</span></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">🎟️</div><span class="stat-delta delta-up">▲ 8%</span></div><div class="stat-val" data-count="${Math.round(state.orders.reduce((a,o)=>a+o.amount,0)/Math.max(1,state.orders.length))}" data-prefix="₹">₹0</div><div class="stat-label">Avg. Order Value</div></div>
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div><span class="stat-delta delta-up">▲ 24%</span></div><div class="stat-val" data-count="${state.revenue.reduce((a,b)=>a+b,0)}" data-prefix="₹">₹0</div><div class="stat-label">Week Revenue</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">${icon('receipt')}</div><span class="stat-delta delta-up">▲ 12%</span></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('receipt')}</div><span class="stat-delta delta-up">▲ 8%</span></div><div class="stat-val" data-count="${Math.round(state.orders.reduce((a,o)=>a+o.amount,0)/Math.max(1,state.orders.length))}" data-prefix="₹">₹0</div><div class="stat-label">Avg. Order Value</div></div>
   </div>
   <div class="grid-2">
-    <div class="card reveal" style="--d:4"><div class="card-title">📊 Weekly Revenue</div><div class="card-sub">Bar chart · last 7 days</div><div style="margin-top:16px">${barChart(state.revenue,['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])}</div></div>
-    <div class="card reveal" style="--d:5"><div class="card-title">🏆 Top Products</div><div class="card-sub">By revenue earned</div>
+    <div class="card reveal" style="--d:4"><div class="card-title">${icon('chart')} Weekly Revenue</div><div class="card-sub">Bar chart · last 7 days</div><div style="margin-top:16px">${barChart(state.revenue,['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])}</div></div>
+    <div class="card reveal" style="--d:5"><div class="card-title">${icon('trophy')} Top Products</div><div class="card-sub">By revenue earned</div>
       <div class="top-list">${top.map(([name,val],i)=>`<div class="top-item" style="animation:fadeUp .5s ${i*0.08}s both"><span class="top-rank">${i+1}</span><span class="t-name">${esc(name)}</span><span class="t-val">${money(val)}</span></div>
         <div class="progress" style="margin:-4px 0 2px 44px"><div class="progress-fill" style="width:${Math.round(val/maxTop*100)}%"></div></div>`).join('')||'<p style="color:var(--muted)">No data yet.</p>'}</div>
     </div>
   </div>
-  <div class="card reveal" style="--d:6"><div class="card-title">📈 Revenue Trend</div><div class="card-sub">Line chart · last 7 days</div><div class="chart-wrap">${lineChart(state.revenue)}</div></div>`;
+  <div class="card reveal" style="--d:6"><div class="card-title">${icon('trending')} Revenue Trend</div><div class="card-sub">Line chart · last 7 days</div><div class="chart-wrap">${lineChart(state.revenue)}</div></div>`;
 }
 function exportCSV(){
   const rows = [['Order ID','Customer','Product','Qty','Amount','Status','Date'], ...state.orders.map(o=>[o.id,o.customer,o.product,o.qty,o.amount,o.status,o.date])];
@@ -780,7 +828,7 @@ function pageSettings(){
   <div class="page-head reveal" style="--d:0"><div><h1>Shop <span class="grad-text">Settings</span></h1><p>Business profile & preferences</p></div></div>
   <div class="settings-grid">
     <div class="card reveal" style="--d:1">
-      <div class="card-title">🏪 Business Profile</div>
+      <div class="card-title">${icon('home')} Business Profile</div>
       <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
         <div class="field"><label>Shop Name</label><input id="stName" value="${esc(s.name)}"/></div>
         <div class="field"><label>Tagline</label><input id="stTagline" value="${esc(s.tagline||'')}"/></div>
@@ -789,21 +837,21 @@ function pageSettings(){
         <div class="field"><label>Address</label><input id="stAddr" value="${esc(s.address)}"/></div>
         <div class="field"><label>GSTIN</label><input id="stGst" value="${esc(s.gst)}"/></div>
         <div class="field"><label>Daily Revenue Goal (₹)</label><input id="stGoal" type="number" value="${s.goal}"/></div>
-        <button class="btn btn-primary" onclick="saveSettings()">💾 Save Settings</button>
+        <button class="btn btn-primary" onclick="saveSettings()">${icon('save')} Save Settings</button>
       </div>
     </div>
     <div>
       <div class="card reveal" style="--d:2;margin-bottom:16px">
-        <div class="card-title">🎨 Preferences</div>
+        <div class="card-title">${icon('palette')} Preferences</div>
         <div class="toggle-row"><div><b>Dark Mode</b><div style="font-size:12px;color:var(--muted)">Premium dark theme</div></div><div class="switch ${document.documentElement.dataset.theme==='dark'?'on':''}" id="swTheme" onclick="toggleTheme();this.classList.toggle('on')"></div></div>
         <div class="toggle-row"><div><b>Sound Effects</b><div style="font-size:12px;color:var(--muted)">Order & print alerts</div></div><div class="switch on" onclick="this.classList.toggle('on');toast('Preference saved','info','🔔')"></div></div>
         <div class="toggle-row"><div><b>Auto-assign Printers</b><div style="font-size:12px;color:var(--muted)">Smart job routing</div></div><div class="switch on" onclick="this.classList.toggle('on');toast('Preference saved','info','🤖')"></div></div>
         <div class="toggle-row"><div><b>Low Stock Alerts</b><div style="font-size:12px;color:var(--muted)">Notify when stock is low</div></div><div class="switch on" onclick="this.classList.toggle('on');toast('Preference saved','info','⚠️')"></div></div>
       </div>
       <div class="card reveal" style="--d:3">
-        <div class="card-title">💾 Data</div>
+        <div class="card-title">${icon('database')} Data</div>
         <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Your data is stored locally in this browser. Export a backup anytime.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportCSV()">⬇ Export Orders</button><button class="btn btn-danger" onclick="resetData()">🗑 Reset All Data</button></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportCSV()">${icon('download')} Export Orders</button><button class="btn btn-danger" onclick="resetData()">${icon('trash')} Reset All Data</button></div>
       </div>
     </div>
   </div>`;
@@ -824,13 +872,13 @@ function pageAdminLogin(){
   return `
   <div class="admin-login">
     <div class="card login-card reveal" style="--d:0" id="loginCard">
-      <div class="login-lock">🔐</div>
+      <div class="login-lock">${icon('lock')}</div>
       <h2>Admin <span style="background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent">Panel</span></h2>
       <p>Restricted area — enter the admin password to continue.</p>
       <div class="field"><label>Admin Password</label>
         <input id="adminPass" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')tryAdminLogin()"/>
       </div>
-      <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center" onclick="tryAdminLogin()">🔓 Unlock Admin Panel</button>
+      <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center" onclick="tryAdminLogin()">${icon('lock')} Unlock Admin Panel</button>
       <div class="login-hint">Hint: password is <code>codvex.dev</code></div>
       <button class="btn btn-sm" style="margin-top:14px" onclick="location.hash='#/dashboard'">← Back to App</button>
     </div>
@@ -857,20 +905,20 @@ function pageAdminDash(){
   if(!adminGuard()) return '';
   const rev = todayRevenue();
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">🛡️</span>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('shield')}</span>
     <div style="flex:1;min-width:200px"><h3>Administrator Console</h3><p>Full control over orders, pricing, printers, staff & system.</p></div>
-    <button class="btn btn-sm" onclick="adminLogout()">🔒 Lock Panel</button>
+    <button class="btn btn-sm" onclick="adminLogout()">${icon('lock')} Lock Panel</button>
   </div>
   <div class="page-head reveal" style="--d:1"><div><h1>Admin <span class="grad-text">Dashboard</span></h1><p>System overview & quick controls</p></div></div>
   <div class="stats-grid">
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">💰</div><span class="stat-delta delta-up">▲ 18%</span></div><div class="stat-val" data-count="${rev}" data-prefix="₹">₹0</div><div class="stat-label">Today's Revenue</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">🧾</div></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
-    <div class="card stat-card reveal" style="--d:4;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">👥</div></div><div class="stat-val" data-count="${state.staff.length}">0</div><div class="stat-label">Staff Members</div></div>
-    <div class="card stat-card reveal" style="--d:5;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">🖨️</div></div><div class="stat-val" data-count="${state.printers.filter(p=>p.status!=='Offline').length}">0</div><div class="stat-label">Printers Online</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div><span class="stat-delta delta-up">▲ 18%</span></div><div class="stat-val" data-count="${rev}" data-prefix="₹">₹0</div><div class="stat-label">Today's Revenue</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">${icon('receipt')}</div></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
+    <div class="card stat-card reveal" style="--d:4;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('users')}</div></div><div class="stat-val" data-count="${state.staff.length}">0</div><div class="stat-label">Staff Members</div></div>
+    <div class="card stat-card reveal" style="--d:5;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('printer')}</div></div><div class="stat-val" data-count="${state.printers.filter(p=>p.status!=='Offline').length}">0</div><div class="stat-label">Printers Online</div></div>
   </div>
   <div class="grid-2">
     <div class="card reveal" style="--d:6"><div class="card-title">📈 Revenue — This Week</div><div class="chart-wrap">${lineChart(state.revenue)}</div></div>
-    <div class="card reveal" style="--d:7"><div class="card-title">⚡ Quick Controls</div>
+    <div class="card reveal" style="--d:7"><div class="card-title">${icon('zap')} Quick Controls</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
         <button class="btn" onclick="location.hash='#/admin/pricing'">🏷️ Edit Pricing</button>
         <button class="btn" onclick="location.hash='#/admin/printers'">🖨️ Manage Printers</button>
@@ -880,7 +928,7 @@ function pageAdminDash(){
         <button class="btn" onclick="location.hash='#/admin/settings'">⚙️ System</button>
       </div>
       <div style="margin-top:16px;padding:14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)">
-        <b style="font-size:13px">🕐 Recent Activity</b>
+        <b style="font-size:13px">${icon('clock')} Recent Activity</b>
         ${state.logs.slice(0,3).map(l=>`<div style="font-size:12.5px;color:var(--muted);margin-top:7px">${l.ico} ${esc(l.text)} <span style="float:right;font-family:var(--mono);font-size:11px">${l.time}</span></div>`).join('')}
       </div>
     </div>
@@ -892,31 +940,31 @@ window.adminLogout=adminLogout;
 function pageAdminOrders(){
   if(!adminGuard()) return '';
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">🧾</span><div style="flex:1"><h3>All Orders — Admin View</h3><p>Complete order history with full control</p></div><button class="btn btn-sm" onclick="exportCSV()">⬇ Export</button></div>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('receipt')}</span><div style="flex:1"><h3>All Orders — Admin View</h3><p>Complete order history with full control</p></div><button class="btn btn-sm" onclick="exportCSV()">⬇ Export</button></div>
   <div class="table-wrap reveal" style="--d:1"><table>
     <thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Qty</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>${state.orders.map((o,i)=>`<tr style="animation-delay:${i*0.03}s"><td class="mono">${o.id}</td><td><b>${esc(o.customer)}</b></td><td>${o.ico} ${esc(o.product)}</td><td>${o.qty}</td><td class="mono" style="color:var(--cyan)">${money(o.amount)}</td><td>${o.date}</td><td>${statusPill(o.status)}</td><td><div class="row-actions"><button class="mini-btn" onclick="viewInvoice('${o.id}')">🧾</button><button class="mini-btn danger" onclick="deleteOrder('${o.id}');render()">🗑</button></div></td></tr>`).join('')}</tbody>
+    <tbody>${state.orders.map((o,i)=>`<tr style="animation-delay:${i*0.03}s"><td class="mono">${o.id}</td><td><b>${esc(o.customer)}</b></td><td>${o.ico} ${esc(o.product)}</td><td>${o.qty}</td><td class="mono" style="color:var(--cyan)">${money(o.amount)}</td><td>${o.date}</td><td>${statusPill(o.status)}</td><td><div class="row-actions"><button class="mini-btn" onclick="viewInvoice('${o.id}')">${icon('receipt')}</button><button class="mini-btn danger" onclick="deleteOrder('${o.id}');render()">${icon('trash')}</button></div></td></tr>`).join('')}</tbody>
   </table></div>`;
 }
 
 function pageAdminPricing(){
   if(!adminGuard()) return '';
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">🏷️</span><div style="flex:1"><h3>Pricing / Rate Card</h3><p>Edit prices — changes apply instantly to New Order page</p></div></div>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('tag')}</span><div style="flex:1"><h3>Pricing / Rate Card</h3><p>Edit prices — changes apply instantly to New Order page</p></div></div>
   <div class="table-wrap reveal" style="--d:1"><table>
     <thead><tr><th>Product</th><th>Unit</th><th>Turnaround</th><th>Price (₹)</th><th>Actions</th></tr></thead>
     <tbody>${state.products.map((p,i)=>`<tr style="animation-delay:${i*0.03}s"><td><b>${p.ico} ${esc(p.name)}</b></td><td>${esc(p.unit)}</td><td>${esc(p.time)}</td>
       <td><input type="number" value="${p.price}" id="price-${p.id}" style="width:110px;padding:8px 10px;border-radius:9px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font-family:var(--mono)"/></td>
-      <td><button class="mini-btn" onclick="updatePrice('${p.id}')">💾 Save</button></td></tr>`).join('')}
+      <td><button class="mini-btn" onclick="updatePrice('${p.id}')">${icon('save')} Save</button></td></tr>`).join('')}
     </tbody></table></div>
-  <div class="card reveal" style="--d:2;margin-top:16px"><div class="card-title">➕ Add New Product</div>
+  <div class="card reveal" style="--d:2;margin-top:16px"><div class="card-title">${icon('plus')} Add New Product</div>
     <div class="form-grid" style="margin-top:14px">
       <div class="field"><label>Product Name</label><input id="npName" placeholder="e.g. Photo Frame"/></div>
       <div class="field"><label>Icon (emoji)</label><input id="npIco" placeholder="🖼️" maxlength="2"/></div>
       <div class="field"><label>Price (₹)</label><input id="npPrice" type="number" placeholder="499"/></div>
       <div class="field"><label>Unit</label><input id="npUnit" placeholder="per piece"/></div>
     </div>
-    <button class="btn btn-primary" style="margin-top:14px" onclick="addProduct()">＋ Add Product</button>
+    <button class="btn btn-primary" style="margin-top:14px" onclick="addProduct()">${icon('plus')} Add Product</button>
   </div>`;
 }
 function updatePrice(id){ const p=state.products.find(x=>x.id===id); p.price=Number($('#price-'+id).value)||p.price; log('🏷️',`Price updated: ${p.name} → ${money(p.price)}`); save(); toast(`${p.name} price updated`); }
@@ -930,11 +978,11 @@ window.updatePrice=updatePrice; window.addProduct=addProduct;
 function pageAdminPrinters(){
   if(!adminGuard()) return '';
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">🖨️</span><div style="flex:1"><h3>Printer Management</h3><p>Toggle status, refill ink & monitor jobs</p></div><button class="btn btn-sm btn-primary" onclick="addPrinter()">＋ Add Printer</button></div>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('printer')}</span><div style="flex:1"><h3>Printer Management</h3><p>Toggle status, refill ink & monitor jobs</p></div><button class="btn btn-sm btn-primary" onclick="addPrinter()">${icon('plus')} Add Printer</button></div>
   <div class="printer-grid">
   ${state.printers.map((p,i)=>{ const avg=Math.round((p.ink.c+p.ink.m+p.ink.y+p.ink.k)/4);
     return `<div class="card printer-card reveal ${p.status!=='Offline'?'online':''}" style="--d:${i+1}">
-    <div class="p-ico">${p.status==='Offline'?'⚪':'🖨️'}</div>
+    <div class="p-ico">${icon('printer')}</div>
     <div style="font-weight:800;font-size:15px;margin-top:8px">${esc(p.name)}</div>
     <div style="font-size:12px;color:var(--muted)">${esc(p.type)} · ${p.jobs} jobs today</div>
     <div style="margin:10px 0">${statusPill(p.status)}</div>
@@ -944,7 +992,7 @@ function pageAdminPrinters(){
     </div>
     <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap">
       <button class="mini-btn" onclick="togglePrinter('${p.id}')">${p.status==='Offline'?'🟢 Online':'🔴 Offline'}</button>
-      <button class="mini-btn" onclick="refillInk('${p.id}')">💧 Refill Ink</button>
+      <button class="mini-btn" onclick="refillInk('${p.id}')">${icon('refresh')} Refill Ink</button>
     </div></div>`;}).join('')}
   </div>`;
 }
@@ -961,24 +1009,24 @@ window.togglePrinter=togglePrinter; window.refillInk=refillInk; window.addPrinte
 function pageAdminStaff(){
   if(!adminGuard()) return '';
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">👥</span><div style="flex:1"><h3>Staff & Users</h3><p>Manage team members and their roles</p></div><button class="btn btn-sm btn-primary" onclick="staffModal()">＋ Add Staff</button></div>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('users')}</span><div style="flex:1"><h3>Staff & Users</h3><p>Manage team members and their roles</p></div><button class="btn btn-sm btn-primary" onclick="staffModal()">${icon('plus')} Add Staff</button></div>
   <div class="table-wrap reveal" style="--d:1"><table>
     <thead><tr><th>Member</th><th>Role</th><th>Phone</th><th>Joined</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>${state.staff.map((s,i)=>`<tr style="animation-delay:${i*0.05}s">
       <td><div style="display:flex;align-items:center;gap:10px"><div class="avatar" style="width:36px;height:36px;font-size:14px">${esc(s.name[0]||'?').toUpperCase()}</div><b>${esc(s.name)}</b></div></td>
       <td><span class="pill pill-${s.role.toLowerCase()}">${s.role}</span></td><td class="mono">${esc(s.phone)}</td><td>${esc(s.joined)}</td>
       <td>${s.status==='Active'?'<span class="pill pill-online">Active</span>':'<span class="pill pill-offline">Inactive</span>'}</td>
-      <td><div class="row-actions"><button class="mini-btn" onclick="toggleStaff('${s.id}')">${s.status==='Active'?'⏸ Pause':'▶ Activate'}</button><button class="mini-btn danger" onclick="deleteStaff('${s.id}')">🗑</button></div></td></tr>`).join('')}
+      <td><div class="row-actions"><button class="mini-btn" onclick="toggleStaff('${s.id}')">${s.status==='Active'?icon('pause')+' Pause':icon('play')+' Activate'}</button><button class="mini-btn danger" onclick="deleteStaff('${s.id}')">${icon('trash')}</button></div></td></tr>`).join('')}
     </tbody></table></div>`;
 }
 function staffModal(){
-  openModal(`${modalHead('➕ Add Staff Member')}
+  openModal(`${modalHead(icon('plus')+' Add Staff Member')}
     <div class="form-grid">
       <div class="field"><label>Full Name</label><input id="sfName" placeholder="Staff name"/></div>
       <div class="field"><label>Phone</label><input id="sfPhone" placeholder="98765 43210"/></div>
       <div class="field" style="grid-column:1/-1"><label>Role</label><select id="sfRole"><option>Staff</option><option>Designer</option><option>Admin</option></select></div>
     </div>
-    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveStaff()">Add Staff</button></div>`);
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveStaff()">${icon('plus')} Add Staff</button></div>`);
 }
 function saveStaff(){
   const name=$('#sfName').value.trim(); if(!name){toast('Name required','error','⚠️');return;}
@@ -992,12 +1040,12 @@ window.staffModal=staffModal; window.saveStaff=saveStaff; window.toggleStaff=tog
 function pageAdminInventory(){
   if(!adminGuard()) return '';
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">📦</span><div style="flex:1"><h3>Inventory Control</h3><p>Admin-level stock management</p></div><button class="btn btn-sm btn-primary" onclick="restockModal()">＋ Add Item</button></div>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('box')}</span><div style="flex:1"><h3>Inventory Control</h3><p>Admin-level stock management</p></div><button class="btn btn-sm btn-primary" onclick="restockModal()">${icon('plus')} Add Item</button></div>
   <div class="table-wrap reveal" style="--d:1"><table>
     <thead><tr><th>Item</th><th>Stock</th><th>Min Level</th><th>Unit Price</th><th>Stock Value</th><th>Actions</th></tr></thead>
     <tbody>${state.inventory.map((i,idx)=>`<tr style="animation-delay:${idx*0.03}s"><td><b>${i.ico} ${esc(i.name)}</b></td>
       <td class="stock-badge">${i.stock} ${i.unit}</td><td>${i.min}</td><td class="mono">${money(i.price)}</td><td class="mono" style="color:var(--cyan)">${money(i.stock*i.price)}</td>
-      <td><div class="row-actions"><button class="mini-btn" onclick="adjustStock('${i.id}',10)">＋10</button><button class="mini-btn" onclick="adjustStock('${i.id}',-10)">−10</button><button class="mini-btn danger" onclick="deleteItem('${i.id}')">🗑</button></div></td></tr>`).join('')}
+      <td><div class="row-actions"><button class="mini-btn" onclick="adjustStock('${i.id}',10)">＋10</button><button class="mini-btn" onclick="adjustStock('${i.id}',-10)">−10</button><button class="mini-btn danger" onclick="deleteItem('${i.id}')">${icon('trash')}</button></div></td></tr>`).join('')}
     </tbody></table></div>`;
 }
 function deleteItem(id){ if(!confirm('Delete this item?'))return; state.inventory=state.inventory.filter(x=>x.id!==id); save(); render(); toast('Item deleted','info','🗑️'); }
@@ -1006,7 +1054,7 @@ window.deleteItem=deleteItem;
 function pageAdminLogs(){
   if(!adminGuard()) return '';
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">📜</span><div style="flex:1"><h3>Activity Logs</h3><p>Complete audit trail of studio actions</p></div><button class="btn btn-sm" onclick="clearLogs()">🧹 Clear Logs</button></div>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('list')}</span><div style="flex:1"><h3>Activity Logs</h3><p>Complete audit trail of studio actions</p></div><button class="btn btn-sm" onclick="clearLogs()">${icon('trash')} Clear Logs</button></div>
   <div class="card reveal" style="--d:1"><div class="log-list">
     ${state.logs.map((l,i)=>`<div class="log-item" style="animation-delay:${i*0.04}s"><span class="l-ico">${l.ico}</span><span>${esc(l.text)}</span><span class="l-time">${l.time}</span></div>`).join('')||'<div class="empty"><span class="e-ico">📜</span><h3>No logs yet</h3></div>'}
   </div></div>`;
@@ -1019,16 +1067,16 @@ function pageAdminSettings(){
   const s = state.shop, sb = state.supabase;
   const presets = ['#DC2626','#2563EB','#16A34A','#7C3AED','#EA580C','#DB2777','#0891B2','#111827'];
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">⚙️</span><div style="flex:1"><h3>System Settings</h3><p>Branding, shop identity, Supabase cloud & security — sab kuch yahan se change karo</p></div></div>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('settings')}</span><div style="flex:1"><h3>System Settings</h3><p>Branding, shop identity, Supabase cloud & security — sab kuch yahan se change karo</p></div></div>
   <div class="settings-grid">
     <div>
-      <div class="card reveal" style="--d:1;margin-bottom:16px"><div class="card-title">🎨 Branding — Logo, Name & Theme Color</div>
+      <div class="card reveal" style="--d:1;margin-bottom:16px"><div class="card-title">${icon('palette')} Branding — Logo, Name & Theme Color</div>
         <div style="display:flex;gap:16px;align-items:center;margin-top:16px;flex-wrap:wrap">
           <img id="logoPreview" src="${esc(s.logo||'assets/logo.png')}" alt="Logo preview" style="width:92px;height:92px;object-fit:cover;border-radius:50%;border:3px solid var(--line2);background:#fff"/>
           <div style="flex:1;min-width:200px">
             <div class="field"><label>Upload Logo (PNG/JPG)</label><input type="file" id="logoInput" accept="image/*"/></div>
             <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-              <button class="btn btn-sm" onclick="resetLogo()">↩ TRUE VENDO Logo</button>
+              <button class="btn btn-sm" onclick="resetLogo()">${icon('refresh')} TRUE VENDO Logo</button>
             </div>
           </div>
         </div>
@@ -1041,22 +1089,22 @@ function pageAdminSettings(){
               ${presets.map(c=>`<button class="mini-btn" style="width:34px;height:34px;border-radius:10px;background:${c};border:2px solid ${s.primaryColor===c?'#fff':'transparent'};box-shadow:0 0 0 1px var(--line2)" title="${c}" onclick="document.getElementById('asColor').value='${c}'"></button>`).join('')}
             </div>
           </div>
-          <button class="btn btn-primary" onclick="saveBranding()">💾 Save Branding</button>
+          <button class="btn btn-primary" onclick="saveBranding()">${icon('save')} Save Branding</button>
         </div>
       </div>
-      <div class="card reveal" style="--d:2"><div class="card-title">🏪 Shop Identity</div>
+      <div class="card reveal" style="--d:2"><div class="card-title">${icon('home')} Shop Identity</div>
         <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
           <div class="field"><label>Owner</label><input id="asOwner" value="${esc(s.owner)}"/></div>
           <div class="field"><label>Phone</label><input id="asPhone" value="${esc(s.phone)}"/></div>
           <div class="field"><label>Address</label><input id="asAddr" value="${esc(s.address)}"/></div>
           <div class="field"><label>GSTIN</label><input id="asGst" value="${esc(s.gst)}"/></div>
           <div class="field"><label>Daily Goal (₹)</label><input id="asGoal" type="number" value="${s.goal}"/></div>
-          <button class="btn btn-primary" onclick="saveAdminSettings()">💾 Save Shop Details</button>
+          <button class="btn btn-primary" onclick="saveAdminSettings()">${icon('save')} Save Shop Details</button>
         </div>
       </div>
     </div>
     <div>
-      <div class="card reveal" style="--d:3;margin-bottom:16px"><div class="card-title">☁️ Supabase Cloud Database</div>
+      <div class="card reveal" style="--d:3;margin-bottom:16px"><div class="card-title">${icon('cloud')} Supabase Cloud Database</div>
         <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Data automatically cloud me sync hota hai. Tables: <span class="mono">printos_orders, printos_customers, printos_products…</span> (existing hotel project ke saath, alag tables).</p>
         <div class="toggle-row"><div><b>Cloud Sync</b><div style="font-size:12px;color:var(--muted)">Auto-sync on every change</div></div><div class="switch ${sb.enabled?'on':''}" id="sbToggle" onclick="toggleSupabase(this)"></div></div>
         <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
@@ -1065,20 +1113,20 @@ function pageAdminSettings(){
         </div>
         <div id="sbStatus" style="font-size:12.5px;color:var(--muted);margin-top:12px;font-family:var(--mono)">${sb.enabled?'🟢 Sync ON':'⚪ Sync OFF'}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-          <button class="btn btn-sm" onclick="saveSupabaseConfig()">💾 Save Config</button>
-          <button class="btn btn-sm" onclick="testSupabase()">🔌 Test Connection</button>
-          <button class="btn btn-sm" onclick="pushToSupabase()">⬆ Push to Cloud</button>
-          <button class="btn btn-sm" onclick="pullFromSupabase()">⬇ Pull from Cloud</button>
+          <button class="btn btn-sm" onclick="saveSupabaseConfig()">${icon('save')} Save Config</button>
+          <button class="btn btn-sm" onclick="testSupabase()">${icon('cloud')} Test Connection</button>
+          <button class="btn btn-sm" onclick="pushToSupabase()">${icon('upload')} Push to Cloud</button>
+          <button class="btn btn-sm" onclick="pullFromSupabase()">${icon('download')} Pull from Cloud</button>
         </div>
       </div>
-      <div class="card reveal" style="--d:4;margin-bottom:16px"><div class="card-title">🔐 Security</div>
+      <div class="card reveal" style="--d:4;margin-bottom:16px"><div class="card-title">${icon('lock')} Security</div>
         <div class="toggle-row"><div><b>Admin Password Protection</b><div style="font-size:12px;color:var(--muted)">Password: codvex.dev</div></div><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
         <div class="toggle-row"><div><b>Two-Factor Auth</b><div style="font-size:12px;color:var(--muted)">Extra login verification</div></div><div class="switch" onclick="this.classList.toggle('on');toast('2FA preference saved','info','🔐')"></div></div>
         <div class="toggle-row"><div><b>Auto-lock Panel</b><div style="font-size:12px;color:var(--muted)">Lock after 10 min idle</div></div><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
       </div>
-      <div class="card reveal" style="--d:5"><div class="card-title">💾 Data Management</div>
+      <div class="card reveal" style="--d:5"><div class="card-title">${icon('database')} Data Management</div>
         <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Print OS v2.0 · Local + Supabase cloud backup.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportCSV()">⬇ Export Orders</button><button class="btn btn-danger" onclick="resetData()">🗑 Reset Data</button></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportCSV()">⬇ Export Orders</button><button class="btn btn-danger" onclick="resetData()">${icon('trash')} Reset Data</button></div>
       </div>
     </div>
   </div>`;
@@ -1130,6 +1178,7 @@ function render(){
   page.style.animation='none'; void page.offsetWidth; page.style.animation='';
   page.innerHTML = fn();
   renderSidebar();
+  const fab = $('#fabNew'); if (fab) fab.style.display = route.startsWith('admin') ? 'none' : '';
   animateCounters();
   bindPageEvents();
   window.scrollTo({top:0, behavior:'smooth'});
@@ -1174,7 +1223,7 @@ function toggleTheme(){
   const html = document.documentElement;
   const next = html.dataset.theme==='dark'?'light':'dark';
   html.dataset.theme = next;
-  $('#themeBtn').textContent = next==='dark'?'☀️':'🌙';
+  $('#themeBtn').innerHTML = icon(next==='dark'?'sun':'moon');
   localStorage.setItem('printos_theme', next);
 }
 window.toggleTheme=toggleTheme;
@@ -1184,12 +1233,19 @@ function init(){
   // theme (Red & White light by default)
   const savedTheme = localStorage.getItem('printos_theme') || 'light';
   document.documentElement.dataset.theme = savedTheme;
-  $('#themeBtn').textContent = savedTheme==='dark'?'☀️':'🌙';
+  $('#themeBtn').innerHTML = icon(savedTheme==='dark'?'sun':'moon');
   $('#themeBtn').addEventListener('click', toggleTheme);
   applyBranding();
 
   // sidebar
-  $('#collapseBtn').addEventListener('click', ()=> $('#sidebar').classList.toggle('collapsed'));
+  const isMobile = ()=> window.matchMedia('(max-width:900px)').matches;
+  const syncCollapseIcon = ()=>{ $('#collapseBtn').textContent = isMobile() ? '✕' : '‹'; };
+  syncCollapseIcon();
+  window.addEventListener('resize', syncCollapseIcon);
+  $('#collapseBtn').addEventListener('click', ()=>{
+    if (isMobile()) closeSidebarMobile();
+    else $('#sidebar').classList.toggle('collapsed');
+  });
   $('#menuBtn').addEventListener('click', ()=>{ $('#sidebar').classList.add('open'); $('#sideOverlay').classList.add('show'); });
   $('#sideOverlay').addEventListener('click', closeSidebarMobile);
 
@@ -1203,14 +1259,14 @@ function init(){
 
   // bell
   const notifs = [
-    {ico:'🖨️', txt:'ORD-1042 is printing now', time:'2 min ago'},
-    {ico:'⚠️', txt:'Low stock: Magenta Ink', time:'1 hr ago'},
-    {ico:'✅', txt:'ORD-1039 ready for pickup', time:'2 hrs ago'},
+    {ico:'printer', txt:'ORD-1042 is printing now', time:'2 min ago'},
+    {ico:'alert', txt:'Low stock: Magenta Ink', time:'1 hr ago'},
+    {ico:'check', txt:'ORD-1039 ready for pickup', time:'2 hrs ago'},
   ];
   $('#bellBtn').addEventListener('click', e=>{
     e.stopPropagation();
     const drop = $('#bellDrop');
-    drop.innerHTML = `<div style="font-weight:800;padding:8px 10px">🔔 Notifications</div>` + notifs.map(n=>`<div class="bell-item"><span class="b-ico">${n.ico}</span><div><div class="b-txt">${n.txt}</div><div class="b-time">${n.time}</div></div></div>`).join('');
+    drop.innerHTML = `<div style="font-weight:800;padding:8px 10px">${icon('bell')} Notifications</div>` + notifs.map(n=>`<div class="bell-item"><span class="b-ico">${icon(n.ico)}</span><div><div class="b-txt">${n.txt}</div><div class="b-time">${n.time}</div></div></div>`).join('');
     drop.classList.toggle('hidden');
     $('#bellBadge').style.display='none';
   });
@@ -1227,6 +1283,21 @@ function init(){
   document.addEventListener('keydown', e=>{
     if(e.key==='/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){ e.preventDefault(); $('#globalSearch').focus(); }
     if(e.key==='Escape') closeModal();
+  });
+
+  // button ripple micro-interaction
+  document.addEventListener('click', e=>{
+    const b = e.target.closest('.btn,.mini-btn,.chip,.nav-item,.quick-btn,.product-card');
+    if(!b) return;
+    const r = b.getBoundingClientRect();
+    const s = document.createElement('span');
+    s.className = 'ripple';
+    const size = Math.max(r.width, r.height);
+    s.style.width = s.style.height = size+'px';
+    s.style.left = (e.clientX - r.left - size/2)+'px';
+    s.style.top = (e.clientY - r.top - size/2)+'px';
+    b.appendChild(s);
+    setTimeout(()=>s.remove(), 600);
   });
 
   // splash

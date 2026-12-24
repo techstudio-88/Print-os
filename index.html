@@ -21,7 +21,7 @@
 <!-- Splash / Boot loader -->
 <div id="splash" class="splash">
   <div class="splash-inner">
-    <div class="splash-logo"><img id="splashLogo" src="assets/logo.png" alt="TRUE VENDO logo"/></div>
+    <div class="splash-logo"><span class="splash-ring2"></span><span class="splash-ring"></span><img id="splashLogo" src="assets/logo.png" alt="TRUE VENDO logo"/></div>
     <div class="splash-title" id="splashTitle">TRUE <span>VENDO</span></div>
     <div class="splash-sub" id="splashSub">Your Trusted Local Vendor</div>
     <div class="splash-bar"><div class="splash-fill"></div></div>
@@ -47,12 +47,12 @@
 
       <div class="side-section">QUICK ACTIONS</div>
       <div class="side-quick">
-        <a href="#/new-order" class="quick-btn" data-nav="new-order"><span>＋</span> New Order</a>
-        <a href="#/queue" class="quick-btn" data-nav="queue"><span>▶</span> Print Queue</a>
+        <a href="#/new-order" class="quick-btn" data-nav="new-order"><span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span> New Order</a>
+        <a href="#/queue" class="quick-btn" data-nav="queue"><span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 14 8-14 8V4z"/></svg></span> Print Queue</a>
       </div>
 
       <div class="side-card" id="sideCard">
-        <div class="side-card-icon">⚡</div>
+        <div class="side-card-icon"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg></span></div>
         <div class="side-card-title">Today's Goal</div>
         <div class="side-card-sub"><span id="goalNow">₹0</span> / <span id="goalTarget">₹10,000</span></div>
         <div class="mini-progress"><div id="goalBar" class="mini-progress-fill" style="width:0%"></div></div>
@@ -61,7 +61,7 @@
     </div>
 
     <div class="side-footer">
-      <a href="#/admin" class="admin-link" id="adminLink"><span class="lock-ico">🔐</span><span class="admin-link-text">Admin Panel</span><span class="admin-link-arrow">→</span></a>
+      <a href="#/admin" class="admin-link" id="adminLink"><span class="lock-ico ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span class="admin-link-text">Admin Panel</span><span class="admin-link-arrow">→</span></a>
       <div class="side-user">
         <div class="avatar" id="sideAvatar">A</div>
         <div class="side-user-info"><div class="side-user-name" id="sideUserName">Admin</div><div class="side-user-role" id="sideUserRole">Shop Owner</div></div>
@@ -76,7 +76,7 @@
     <!-- TASKBAR / TOPBAR -->
     <header class="taskbar">
       <div class="taskbar-left">
-        <button class="icon-btn menu-btn" id="menuBtn">☰</button>
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span></button>
         <div>
           <div class="taskbar-title" id="pageTitle">Dashboard</div>
           <div class="taskbar-crumb" id="pageCrumb">Home / Dashboard</div>
@@ -84,16 +84,16 @@
       </div>
       <div class="taskbar-center">
         <div class="search-box">
-          <span class="search-ico">⌕</span>
+          <span class="search-ico"><span class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span></span>
           <input id="globalSearch" type="text" placeholder="Search orders, customers, jobs…  ( / )"/>
           <kbd>/</kbd>
         </div>
       </div>
       <div class="taskbar-right">
         <div class="clock-box"><div class="clock-time" id="clockTime">--:--</div><div class="clock-date" id="clockDate">—</div></div>
-        <button class="icon-btn theme-btn" id="themeBtn" title="Toggle theme">🌙</button>
+        <button class="icon-btn theme-btn" id="themeBtn" title="Toggle theme"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></span></button>
         <div class="bell-wrap">
-          <button class="icon-btn" id="bellBtn">🔔<span class="bell-badge" id="bellBadge">3</span></button>
+          <button class="icon-btn" id="bellBtn" aria-label="Notifications"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><span class="bell-badge" id="bellBadge">3</span></button>
           <div class="bell-drop hidden" id="bellDrop"></div>
         </div>
         <button class="btn btn-primary btn-sm taskbar-new" onclick="location.hash='#/new-order'">＋ New Order</button>
@@ -110,6 +110,9 @@
     </footer>
   </div>
 </div>
+
+<!-- Floating action button (mobile) -->
+<button class="fab" id="fabNew" aria-label="New Order" onclick="location.hash='#/new-order'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <!-- Modal root -->
 <div id="modalRoot"></div>
