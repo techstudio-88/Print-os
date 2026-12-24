@@ -7,7 +7,7 @@
 <meta name="description" content="TRUE VENDO Print OS — Complete printing shop management: orders, print queue, billing, inventory & admin."/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8"/>
+<link rel="stylesheet" href="css/style.css?v=9"/>
 <link rel="icon" id="faviconLink" href="assets/favicon.png"/>
 </head>
 <body>
@@ -67,6 +67,7 @@
         <div class="side-user-info"><div class="side-user-name" id="sideUserName">Admin</div><div class="side-user-role" id="sideUserRole">Shop Owner</div></div>
         <span class="online-dot" title="Online"></span>
       </div>
+      <button class="side-logout" id="sideLogout" onclick="logoutCurrent()"></button>
     </div>
   </aside>
   <div id="sideOverlay" class="side-overlay"></div>
@@ -97,7 +98,7 @@
           <div class="bell-drop hidden" id="bellDrop"></div>
         </div>
         <button class="btn btn-primary btn-sm taskbar-new" onclick="location.hash='#/new-order'">＋ New Order</button>
-        <div class="avatar avatar-lg" id="topAvatar">A</div>
+        <div class="profile-wrap" id="profileWrap"><button class="avatar avatar-lg profile-btn" id="topAvatar" aria-label="Profile menu" onclick="toggleProfile(event)">A</button><div class="profile-drop hidden" id="profileDrop"></div></div>
       </div>
     </header>
 
@@ -115,6 +116,18 @@
 <button class="fab" id="fabNew" aria-label="New Order" onclick="location.hash='#/new-order'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <!-- Subscription block screen -->
+<div id="lockScreen" class="block-screen hidden">
+  <div class="block-card pay-card lock-card">
+    <div class="block-logo"><img id="lockLogo" src="assets/logo.png" alt="Logo"/></div>
+    <h2 id="lockTitle">Signed out</h2>
+    <p id="lockMsg">Wapas aane ke liye Sign in karein.</p>
+    <div class="pay-code">
+      <div class="field" id="lockPinWrap" style="display:none"><label for="lockPin">Shop PIN</label><input id="lockPin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off" onkeydown="if(event.key==='Enter')unlockApp()"/></div>
+      <button class="btn btn-primary btn-lg" onclick="unlockApp()"><span id="lockBtnText">Sign in</span></button>
+      <div id="lockErr" class="pay-err"></div>
+    </div>
+  </div>
+</div>
 <div id="blockScreen" class="block-screen hidden">
   <div class="block-card pay-card">
     <div class="block-logo"><img id="blockLogo" src="assets/logo.png" alt="Logo"/></div>
@@ -140,6 +153,6 @@
 <div id="confettiRoot" class="confetti-root"></div>
 
 <script src="js/qrcode.min.js"></script>
-<script src="js/app.js?v=8"></script>
+<script src="js/app.js?v=9"></script>
 </body>
 </html>

@@ -432,17 +432,11 @@ const MAIN_NAV = [
   {id:'settings', ico:'settings', label:'Settings', hash:'#/settings'},
 ];
 const ADMIN_NAV = [
-  {id:'admin', ico:'shield', label:'Admin Dashboard', hash:'#/admin'},
+  {id:'admin', ico:'home', label:'Overview', hash:'#/admin'},
   {id:'admin-clients', ico:'users', label:'Clients & Codes', hash:'#/admin/clients'},
-  {id:'admin-orders', ico:'receipt', label:'All Orders', hash:'#/admin/orders'},
-  {id:'admin-pricing', ico:'tag', label:'Pricing / Rate Card', hash:'#/admin/pricing'},
-  {id:'admin-printers', ico:'printer', label:'Printers', hash:'#/admin/printers'},
-  {id:'admin-staff', ico:'users', label:'Staff & Users', hash:'#/admin/staff'},
-  {id:'admin-inventory', ico:'box', label:'Inventory Control', hash:'#/admin/inventory'},
-  {id:'admin-logs', ico:'list', label:'Activity Logs', hash:'#/admin/logs'},
-  {id:'admin-settings', ico:'settings', label:'System Settings', hash:'#/admin/settings'},
-  {id:'admin-subscription', ico:'card', label:'Subscription & Plans', hash:'#/admin/subscription'},
+  {id:'admin-plans', ico:'card', label:'Plans & Pricing', hash:'#/admin/plans'},
 ];
+const ADMIN_PAGES = ['admin','admin-clients','admin-client','admin-plans'];
 function currentRoute(){
   const h = location.hash.replace('#','') || '/dashboard';
   return h.startsWith('/') ? h.slice(1) : h;
@@ -451,7 +445,7 @@ function currentRoute(){
 function routeKey(){
   const p = currentRoute().split('/');
   if (p[0]==='admin' && p[1]==='clients') return p[2] ? 'admin-client' : 'admin-clients';
-  if (p[0]==='admin' && p[1]) return 'admin-' + p[1];
+  if (p[0]==='admin' && p[1]) return ADMIN_PAGES.includes('admin-'+p[1]) ? 'admin-' + p[1] : 'admin';
   return p[0];
 }
 function renderSidebar(){
@@ -468,6 +462,12 @@ function renderSidebar(){
     </a>`).join('');
   $('#sideSectionLabel').textContent = inAdmin ? 'ADMIN PANEL' : 'MAIN MENU';
   $('#brandSub').textContent = inAdmin ? 'Admin Console' : (state.shop.tagline || 'Your Trusted Local Vendor');
+  const inAdm = currentRoute().startsWith('admin');
+  const sn = $('#sideUserName'), sr = $('#sideUserRole');
+  if (sn) sn.textContent = inAdm ? 'Administrator' : (state.shop.owner || 'Shop Owner');
+  if (sr) sr.textContent = inAdm ? 'Developer · Admin' : (state.shop.name || 'TRUE VENDO');
+  const sl = $('#sideLogout');
+  if (sl) sl.innerHTML = icon('logout') + `<span>${inAdm ? 'Lock admin panel' : 'Log out'}</span>`;
   const _sb = $('#subBadge');
   if (_sb){
     const _s = state.subscription;
@@ -491,7 +491,7 @@ const PAGE_TITLES = {
   'billing':['Billing','Home / Billing'], 'reports':['Reports','Home / Reports'],
   'settings':['Settings','Home / Settings'],
   'admin':['Admin Dashboard','Admin / Dashboard'], 'admin-orders':['All Orders','Admin / Orders'],
-  'admin-clients':['Clients & Codes','Admin / Clients'], 'admin-client':['Client Details','Admin / Clients'],
+  'admin-clients':['Clients & Codes','Admin / Clients'], 'admin-client':['Client Details','Admin / Clients'], 'admin-plans':['Plans & Pricing','Admin / Plans'],
   'admin-pricing':['Pricing / Rate Card','Admin / Pricing'], 'admin-printers':['Printers','Admin / Printers'],
   'admin-staff':['Staff & Users','Admin / Staff'], 'admin-inventory':['Inventory Control','Admin / Inventory'],
   'admin-logs':['Activity Logs','Admin / Logs'], 'admin-settings':['System Settings','Admin / Settings'],
@@ -966,11 +966,49 @@ function exportCSV(){
 }
 window.exportCSV=exportCSV;
 
+function brandingCardHtml(){
+  const s = state.shop;
+  const presets = ['#DC2626','#2563EB','#16A34A','#7C3AED','#EA580C','#DB2777','#0891B2','#111827'];
+  return `<div class="card reveal" style="--d:1;margin-bottom:16px;grid-column:1/-1"><div class="card-title">${icon('palette')} Branding — Logo, Name & Theme Color</div>
+        <div style="display:flex;gap:16px;align-items:center;margin-top:16px;flex-wrap:wrap">
+          <img id="logoPreview" src="${esc(s.logo||'assets/logo.png')}" alt="Logo preview" style="width:92px;height:92px;object-fit:cover;border-radius:50%;border:3px solid var(--line2);background:#fff"/>
+          <div style="flex:1;min-width:200px">
+            <div class="field"><label>Upload Logo (PNG/JPG)</label><input type="file" id="logoInput" accept="image/*"/></div>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+              <button class="btn btn-sm" onclick="resetLogo()">${icon('refresh')} TRUE VENDO Logo</button>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
+          <div class="field"><label>Shop / Brand Name</label><input id="asName" value="${esc(s.name)}"/></div>
+          <div class="field"><label>Tagline</label><input id="asTagline" value="${esc(s.tagline||'')}"/></div>
+          <div class="field"><label>Theme Color (poora app isi color me badal jayega)</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input type="color" id="asColor" value="${esc(s.primaryColor||'#DC2626')}" style="width:56px;height:44px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);cursor:pointer;padding:4px"/>
+              ${presets.map(c=>`<button class="mini-btn" style="width:34px;height:34px;border-radius:10px;background:${c};border:2px solid ${s.primaryColor===c?'#fff':'transparent'};box-shadow:0 0 0 1px var(--line2)" title="${c}" onclick="document.getElementById('asColor').value='${c}'"></button>`).join('')}
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveBranding()">${icon('save')} Save Branding</button>
+        </div>
+      </div>
+      `;
+}
+function pinCardHtml(){
+  const has = !!state.shop.pin;
+  return `<div class="card reveal" style="--d:0;grid-column:1/-1">
+    <div class="card-title">${icon('lock')} App PIN (Log out / nayi tab par lock)</div>
+    <p class="muted" style="font-size:13px;margin:6px 0 12px">${has ? 'PIN set hai — logout ke baad ya nayi tab par PIN maangega.' : 'PIN set karo to logout ke baad app PIN maangega. Abhi PIN set nahi hai.'}</p>
+    <div class="track-input"><input id="pinNew" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 digit PIN"/><button class="btn btn-primary" onclick="saveAppPin()">${icon('save')} Save PIN</button>${has?'<button class="btn" onclick="clearAppPin()">Remove</button>':''}</div>
+    <div id="pinErr" class="pay-err"></div>
+  </div>`;
+}
 function pageSettings(){
   const s = state.shop;
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Shop <span class="grad-text">Settings</span></h1><p>Business profile & preferences</p></div></div>
   <div class="settings-grid">
+    ${pinCardHtml()}
+    ${brandingCardHtml()}
     <div class="card reveal" style="--d:0;grid-column:1/-1">
       <div class="card-title">${icon('key')} Plan & Activation</div>
       <div class="kv" style="margin:14px 0">
@@ -1032,6 +1070,62 @@ function pageSettings(){
     </div>
   </div>`;
 }
+function saveAppPin(){
+  const v = ($('#pinNew').value||'').trim();
+  if (!/^\d{4,8}$/.test(v)){ $('#pinErr').textContent = '4 se 8 digit ka PIN daalein'; return; }
+  state.shop.pin = v; save(); toast('PIN save ho gaya 🔐'); render();
+}
+function clearAppPin(){ state.shop.pin = ''; save(); toast('PIN hata diya', 'info'); render(); }
+/* Owner session: signed-in flag lives in sessionStorage (per tab) */
+function ownerSignedIn(){ return sessionStorage.getItem('printos_owner_in') === '1'; }
+function updateLockScreen(){
+  const ls = $('#lockScreen'); if (!ls) return;
+  const route = currentRoute();
+  const need = !route.startsWith('admin') && !route.startsWith('track') && state.subscription.status !== 'blocked' && !ownerSignedIn();
+  ls.classList.toggle('hidden', !need);
+  if (!need) return;
+  const hasPin = !!state.shop.pin;
+  $('#lockLogo').src = state.shop.logo || 'assets/logo.png';
+  $('#lockTitle').textContent = hasPin ? 'App locked' : 'Signed out';
+  $('#lockMsg').textContent = hasPin ? 'Shop PIN daal kar app kholein.' : 'Wapas aane ke liye Sign in karein.';
+  $('#lockPinWrap').style.display = hasPin ? '' : 'none';
+  $('#lockBtnText').textContent = hasPin ? 'Unlock' : 'Sign in';
+}
+function unlockApp(){
+  if (state.shop.pin && ($('#lockPin').value||'') !== state.shop.pin){ $('#lockErr').textContent = 'PIN galat hai'; $('#lockPin').value=''; return; }
+  sessionStorage.setItem('printos_owner_in', '1'); sessionStorage.removeItem('printos_owner_out');
+  $('#lockPin').value = ''; $('#lockErr').textContent = '';
+  updateLockScreen(); toast('Welcome back! 👋', 'success', '👋');
+}
+function logoutCurrent(){
+  closeProfile();
+  if (currentRoute().startsWith('admin')) return adminLogout();
+  sessionStorage.removeItem('printos_owner_in'); sessionStorage.setItem('printos_owner_out', '1');
+  toast('Logged out 👋', 'info', '👋');
+  updateLockScreen();
+}
+function paintProfile(){
+  const av = $('#topAvatar');
+  if (av) av.textContent = ((currentRoute().startsWith('admin') ? 'A' : (state.shop.owner || 'S')).trim()[0] || 'S').toUpperCase();
+}
+function toggleProfile(e){
+  if (e) e.stopPropagation();
+  const d = $('#profileDrop'); if (!d) return;
+  if (d.classList.contains('hidden')){
+    const inAdm = currentRoute().startsWith('admin');
+    const name = inAdm ? 'Administrator' : (state.shop.owner || 'Shop Owner');
+    const role = inAdm ? 'Developer · Admin' : (state.shop.name || 'TRUE VENDO');
+    d.innerHTML = `<div class="pd-head"><div class="avatar">${esc((name||'?')[0]).toUpperCase()}</div><div style="min-width:0"><b>${esc(name)}</b><span>${esc(role)}</span></div></div>
+      ${inAdm ? '' : `<a class="pd-item" href="#/settings" onclick="closeProfile()">${icon('settings')} Settings</a>`}
+      <button class="pd-item danger" onclick="logoutCurrent()">${icon('logout')} ${inAdm ? 'Lock admin panel' : 'Log out'}</button>`;
+    d.classList.remove('hidden');
+  } else closeProfile();
+}
+function closeProfile(){ const d = $('#profileDrop'); if (d) d.classList.add('hidden'); }
+document.addEventListener('click', e => { if (!e.target.closest('#profileWrap')) closeProfile(); });
+window.logoutCurrent = logoutCurrent; window.toggleProfile = toggleProfile; window.closeProfile = closeProfile;
+window.unlockApp = unlockApp; window.saveAppPin = saveAppPin; window.clearAppPin = clearAppPin;
+
 function saveSettings(){
   state.shop.name=$('#stName').value; state.shop.tagline=$('#stTagline')?$('#stTagline').value:state.shop.tagline;
   state.shop.owner=$('#stOwner').value; state.shop.phone=$('#stPhone').value;
@@ -1089,37 +1183,52 @@ function adminGuard(){
   if(!isAdmin()){ location.hash='#/admin'; return false; } return true;
 }
 function pageAdminDash(){
-  if(!adminGuard()) return '';
-  const rev = todayRevenue();
+  if (!adminGuard()) return '';
+  if (ADM.clients === null && !ADM.loading) setTimeout(loadClients, 0);
+  const list = ADM.clients || [];
+  const now = Date.now();
+  const k = c => licState(c).k;
+  const active = list.filter(c => k(c) !== 'blocked').length;
+  const expiring = list.filter(c => k(c) === 'expiring').length;
+  const blocked = list.filter(c => k(c) === 'blocked').length;
+  const soon = list.filter(c => c.expires_at && new Date(c.expires_at).getTime() - now < 30*864e5)
+    .sort((a,b) => new Date(a.expires_at) - new Date(b.expires_at)).slice(0, 8);
+  const row = c => { const s = licState(c); return `<a class="track-order" href="#/admin/clients/${c.id}">
+      <span class="j-ico">${icon('users')}</span>
+      <div style="flex:1;min-width:0"><b>${esc(c.shop_name)}</b><span>${esc(c.owner)} · ${LIC_PLAN_NAME[c.plan]||c.plan} · ${c.expires_at?'till '+fmtDay(c.expires_at):'unlimited'}</span></div>
+      <span class="pill ${s.cls}">${s.label}</span></a>`; };
   return `
   <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('shield')}</span>
-    <div style="flex:1;min-width:200px"><h3>Administrator Console</h3><p>Full control over orders, pricing, printers, staff & system.</p></div>
+    <div style="flex:1;min-width:200px"><h3>Admin Console</h3><p>Kaun subscribe hai, plan kab khatam hoga, aur codes — sirf yahan.</p></div>
     <button class="btn btn-sm" onclick="adminLogout()">${icon('lock')} Lock Panel</button>
   </div>
-  <div class="page-head reveal" style="--d:1"><div><h1>Admin <span class="grad-text">Dashboard</span></h1><p>System overview & quick controls</p></div></div>
+  <div class="page-head reveal" style="--d:1"><div><h1>Admin <span class="grad-text">Overview</span></h1><p>${list.length} shop owners</p></div>
+    <div class="head-actions"><button class="btn" onclick="loadClients()">${icon('refresh')} Refresh</button><button class="btn btn-primary" onclick="clientModal()">${icon('plus')} Add Client</button></div></div>
   <div class="stats-grid">
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div><span class="stat-delta delta-up">▲ 18%</span></div><div class="stat-val" data-count="${rev}" data-prefix="₹">₹0</div><div class="stat-label">Today's Revenue</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">${icon('receipt')}</div></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
-    <div class="card stat-card reveal" style="--d:4;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('users')}</div></div><div class="stat-val" data-count="${state.staff.length}">0</div><div class="stat-label">Staff Members</div></div>
-    <div class="card stat-card reveal" style="--d:5;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('printer')}</div></div><div class="stat-val" data-count="${state.printers.filter(p=>p.status!=='Offline').length}">0</div><div class="stat-label">Printers Online</div></div>
+    <div class="card stat-card reveal" style="--d:2"><div class="stat-top"><div class="stat-ico">${icon('users')}</div></div><div class="stat-val">${list.length}</div><div class="stat-label">Total clients</div></div>
+    <div class="card stat-card reveal" style="--d:3"><div class="stat-top"><div class="stat-ico">${icon('check')}</div></div><div class="stat-val">${active}</div><div class="stat-label">Active subscriptions</div></div>
+    <div class="card stat-card reveal" style="--d:4"><div class="stat-top"><div class="stat-ico">${icon('clock')}</div></div><div class="stat-val">${expiring}</div><div class="stat-label">Expiring in 7 days</div></div>
+    <div class="card stat-card reveal" style="--d:5"><div class="stat-top"><div class="stat-ico">${icon('lock')}</div></div><div class="stat-val">${blocked}</div><div class="stat-label">Blocked / expired</div></div>
   </div>
-  <div class="grid-2">
-    <div class="card reveal" style="--d:6"><div class="card-title">📈 Revenue — This Week</div><div class="chart-wrap">${lineChart(state.revenue)}</div></div>
-    <div class="card reveal" style="--d:7"><div class="card-title">${icon('zap')} Quick Controls</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
-        <button class="btn" onclick="location.hash='#/admin/pricing'">🏷️ Edit Pricing</button>
-        <button class="btn" onclick="location.hash='#/admin/printers'">🖨️ Manage Printers</button>
-        <button class="btn" onclick="location.hash='#/admin/staff'">👥 Manage Staff</button>
-        <button class="btn" onclick="location.hash='#/admin/logs'">📜 View Logs</button>
-        <button class="btn" onclick="location.hash='#/admin/orders'">🧾 All Orders</button>
-        <button class="btn" onclick="location.hash='#/admin/settings'">⚙️ System</button>
-      </div>
-      <div style="margin-top:16px;padding:14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)">
-        <b style="font-size:13px">${icon('clock')} Recent Activity</b>
-        ${state.logs.slice(0,3).map(l=>`<div style="font-size:12.5px;color:var(--muted);margin-top:7px">${l.ico} ${esc(l.text)} <span style="float:right;font-family:var(--mono);font-size:11px">${l.time}</span></div>`).join('')}
-      </div>
+  <div class="grid-2eq">
+    <div class="card reveal" style="--d:6">
+      <div class="card-title">${icon('calendar')} Subscriptions ending soon (30 din)</div>
+      <div class="track-orders">${soon.length ? soon.map(row).join('') : '<p class="muted" style="font-size:13px;margin-top:12px">Koi subscription 30 din me khatam nahi ho rahi.</p>'}</div>
+      <div class="chip-row" style="margin-top:14px"><a class="btn btn-sm" href="#/admin/clients">${icon('users')} Sab clients</a><a class="btn btn-sm" href="#/admin/plans">${icon('card')} Plans & Pricing</a></div>
+    </div>
+    <div class="card reveal" style="--d:7">
+      <div class="card-title">${icon('settings')} Setup status</div>
+      <div id="adminHealth" class="kv" style="margin-top:14px"><b>Cloud</b><span>Checking…</span></div>
+      <p class="muted" style="font-size:12.5px;margin-top:12px">Client ka app code verify karta hai. Agar yahan "Not configured" dikhe to Vercel Environment Variables check karein.</p>
     </div>
   </div>`;
+}
+function paintAdminHealth(){
+  const el = $('#adminHealth'); if (!el) return;
+  api('health').then(h=>{
+    el.innerHTML = `<b>Cloud database</b><span>${h.supabaseConfigured?'<span class="pill pill-delivered">Connected</span>':'<span class="pill pill-cancelled">Not configured</span>'}</span>
+      <b>Admin password</b><span>${h.adminPasswordSet?'Set (Vercel env)':'Default (codvex.dev)'}</span>`;
+  }).catch(e=>{ el.innerHTML = `<b>Cloud</b><span class="pill pill-cancelled">Offline</span>`; });
 }
 function adminLogout(){ sessionStorage.removeItem('printos_admin'); sessionStorage.removeItem('printos_admin_key'); toast('Admin panel locked 🔒','info','🔒'); location.hash='#/admin'; }
 window.adminLogout=adminLogout;
@@ -1257,28 +1366,6 @@ function pageAdminSettings(){
   <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('settings')}</span><div style="flex:1"><h3>System Settings</h3><p>Branding, shop identity, Supabase cloud & security — sab kuch yahan se change karo</p></div></div>
   <div class="settings-grid">
     <div>
-      <div class="card reveal" style="--d:1;margin-bottom:16px"><div class="card-title">${icon('palette')} Branding — Logo, Name & Theme Color</div>
-        <div style="display:flex;gap:16px;align-items:center;margin-top:16px;flex-wrap:wrap">
-          <img id="logoPreview" src="${esc(s.logo||'assets/logo.png')}" alt="Logo preview" style="width:92px;height:92px;object-fit:cover;border-radius:50%;border:3px solid var(--line2);background:#fff"/>
-          <div style="flex:1;min-width:200px">
-            <div class="field"><label>Upload Logo (PNG/JPG)</label><input type="file" id="logoInput" accept="image/*"/></div>
-            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-              <button class="btn btn-sm" onclick="resetLogo()">${icon('refresh')} TRUE VENDO Logo</button>
-            </div>
-          </div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
-          <div class="field"><label>Shop / Brand Name</label><input id="asName" value="${esc(s.name)}"/></div>
-          <div class="field"><label>Tagline</label><input id="asTagline" value="${esc(s.tagline||'')}"/></div>
-          <div class="field"><label>Theme Color (poora app isi color me badal jayega)</label>
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-              <input type="color" id="asColor" value="${esc(s.primaryColor||'#DC2626')}" style="width:56px;height:44px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);cursor:pointer;padding:4px"/>
-              ${presets.map(c=>`<button class="mini-btn" style="width:34px;height:34px;border-radius:10px;background:${c};border:2px solid ${s.primaryColor===c?'#fff':'transparent'};box-shadow:0 0 0 1px var(--line2)" title="${c}" onclick="document.getElementById('asColor').value='${c}'"></button>`).join('')}
-            </div>
-          </div>
-          <button class="btn btn-primary" onclick="saveBranding()">${icon('save')} Save Branding</button>
-        </div>
-      </div>
       <div class="card reveal" style="--d:2"><div class="card-title">${icon('home')} Shop Identity</div>
         <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
           <div class="field"><label>Owner</label><input id="asOwner" value="${esc(s.owner)}"/></div>
@@ -1338,69 +1425,54 @@ function toggleCloud(el){
 window.saveBranding=saveBranding; window.resetLogo=resetLogo; window.saveAdminSettings=saveAdminSettings;
 window.toggleCloud=toggleCloud;
 
-function pageAdminSubscription(){
-  if(!adminGuard()) return '';
-  const s = state.subscription;
-  const plan = s.plans[s.plan] || s.plans.pro;
-  const daysLeft = s.status==='trial' && s.trialEndsAt ? Math.max(0, Math.ceil((s.trialEndsAt-Date.now())/86400000))
-    : (s.status==='active' && s.expiresAt ? Math.max(0, Math.ceil((s.expiresAt-Date.now())/86400000)) : null);
-  const fmtDate = ts => ts ? new Date(ts).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '—';
-  const statusPillHtml = s.status==='active' ? '<span class="pill pill-delivered">Active</span>'
-    : s.status==='trial' ? '<span class="pill pill-pending">Trial</span>' : '<span class="pill pill-cancelled">Blocked</span>';
-  const planCard = (key, popular) => {
-    const pl = s.plans[key];
-    return `<div class="card plan-card reveal ${popular?'popular':''}" style="--d:${key==='starter'?2:3}">
-      ${popular?'<span class="plan-pop">POPULAR</span>':''}
-      <div class="card-title">${icon('card')} ${pl.name} Plan</div>
-      <div class="plan-price">${money(pl.price)}<span>/${pl.period}</span></div>
-      <ul class="plan-feats">${pl.features.map(f=>`<li><b>✓</b> ${esc(f)}</li>`).join('')}</ul>
-      <div class="field"><label>Price (₹/${pl.period})</label><input type="number" id="pp-${key}" value="${pl.price}"/></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-        <button class="btn btn-sm btn-primary" onclick="activatePlan('${key}',30)">${icon('check')} Activate · 30 days</button>
-        <button class="btn btn-sm" onclick="activatePlan('${key}',null)">${icon('zap')} Unlimited</button>
+const ADM_PLANS = { data:null };
+function pageAdminPlans(){
+  if (!adminGuard()) return '';
+  if (!ADM_PLANS.data) { setTimeout(()=>api('plans').then(r=>{ ADM_PLANS.data = r.plans; if (currentRoute()==='admin/plans') render(); }).catch(()=>{}), 0); }
+  const P = ADM_PLANS.data || state.subscription.plans;
+  const card = k => { const p = P[k]; return `
+    <div class="card plan-card reveal" style="--d:${k==='starter'?2:3}">
+      <div class="card-title">${icon('card')} ${esc(p.name)} Plan</div>
+      <div class="two-col" style="margin-top:14px">
+        <div class="field"><label>Name</label><input id="pl_${k}_name" value="${esc(p.name)}"/></div>
+        <div class="field"><label>Price (₹ / month)</label><input id="pl_${k}_price" type="number" min="0" value="${p.price}"/></div>
       </div>
-    </div>`;
-  };
+      <div class="field" style="margin-top:12px"><label>Features (ek line me ek feature)</label>
+        <textarea id="pl_${k}_feat" rows="5" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;font-size:13px">${esc(p.features.join('\n'))}</textarea></div>
+    </div>`; };
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('card')}</span><div style="flex:1"><h3>Subscription & Plans</h3><p>Client plan, 3-day trial & pricing — sab clients ke liye yahan se control karo. Trial khatam hone pe app apne aap block ho jayega.</p></div></div>
-  <div class="stats-3">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">${icon('card')}</div>${statusPillHtml}</div><div class="stat-val" style="font-size:24px">${esc(plan.name)}</div><div class="stat-label">Current Plan · ${money(plan.price)}/${plan.period}</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('clock')}</div></div><div class="stat-val" style="font-size:24px">${daysLeft===null?'Unlimited':daysLeft+' days'}</div><div class="stat-label">${s.status==='trial'?'Trial ends: '+fmtDate(s.trialEndsAt):(s.expiresAt?'Expires: '+fmtDate(s.expiresAt):'No expiry date')}</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('users')}</div></div><div class="stat-val" style="font-size:24px">${esc(state.shop.name)}</div><div class="stat-label">${esc(state.shop.owner)} · ${esc(state.shop.phone)}</div></div>
-  </div>
-  <div class="plan-grid" style="margin-bottom:16px">
-    ${planCard('starter', false)}
-    ${planCard('pro', true)}
-  </div>
-  <div class="grid-2eq">
-    <div class="card reveal" style="--d:4">
-      <div class="card-title">${icon('clock')} Trial & Activation Controls</div>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
-        <button class="btn" onclick="startTrial(3)">${icon('zap')} Activate 3-Day Trial</button>
-        <button class="btn" onclick="extendTrial()">${icon('plus')} Extend Trial (+3 days)</button>
-        <div style="display:flex;gap:8px;align-items:flex-end">
-          <div class="field" style="flex:1"><label>Custom days</label><input type="number" id="customDays" value="30" min="1"/></div>
-          <button class="btn" onclick="activateCustomDays()">${icon('check')} Activate</button>
-        </div>
-        <button class="btn btn-danger" onclick="blockNow()">${icon('lock')} Block App Now</button>
-        <button class="btn btn-green" onclick="activatePlan(state.subscription.plan,null)">${icon('check')} Activate Unlimited (no block)</button>
-      </div>
-    </div>
-    <div class="card reveal" style="--d:5">
-      <div class="card-title">${icon('save')} Plan Pricing</div>
-      <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Prices sab clients ke panels me dikhenge. Change karke save karo.</p>
-      <div style="display:flex;flex-direction:column;gap:12px">
-        <div class="field"><label>Starter Price (₹/month)</label><input type="number" id="ppStarter" value="${s.plans.starter.price}"/></div>
-        <div class="field"><label>Pro Price (₹/month)</label><input type="number" id="ppPro" value="${s.plans.pro.price}"/></div>
-        <button class="btn btn-primary" onclick="savePlanPrices()">${icon('save')} Save Pricing</button>
-      </div>
-      <div style="margin-top:16px;padding:12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;color:var(--muted)">
-        <b style="color:var(--text)">Client Details:</b> ${esc(state.shop.name)} · ${esc(state.shop.owner)} · ${esc(state.shop.phone)}<br>
-        <b style="color:var(--text)">Activated:</b> ${fmtDate(s.activatedAt)} · <b style="color:var(--text)">Status:</b> ${s.status}
-      </div>
-    </div>
-  </div>`;
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('card')}</span>
+    <div style="flex:1;min-width:200px"><h3>Plans & Pricing</h3><p>Yahan ki prices har shop owner ke payment popup me turant dikhengi.</p></div></div>
+  <div class="plan-grid">${card('starter')}${card('pro')}</div>
+  <div class="chip-row reveal" style="--d:4;margin-top:16px"><button class="btn btn-primary" onclick="savePlans()">${icon('save')} Save Plans (sab owners ke liye)</button></div>`;
 }
+async function savePlans(){
+  const build = k => ({
+    name: $('#pl_'+k+'_name').value.trim() || k,
+    price: Number($('#pl_'+k+'_price').value),
+    period: 'month',
+    features: $('#pl_'+k+'_feat').value.split('\n').map(x=>x.trim()).filter(Boolean)
+  });
+  const plans = { starter: build('starter'), pro: build('pro') };
+  try {
+    const r = await api('plans', { method:'PUT', body:{ plans }, admin:true });
+    ADM_PLANS.data = r.plans; applyPlansLocal(r.plans);
+    toast('Plans save ho gaye — sab owners ko update ho jayega ✅', 'success', '💳');
+    render();
+  } catch(e){ toast('Save failed: ' + e.message, 'error', '⚠️'); }
+}
+/* Owner side: pull global plan prices from the server */
+function applyPlansLocal(plans){
+  if (!plans || !plans.starter || !plans.pro) return;
+  if (JSON.stringify(state.subscription.plans) === JSON.stringify(plans)) return;
+  state.subscription.plans = plans; save();
+  updateBlockScreen();
+}
+async function syncPlans(){
+  try { const r = await api('plans'); if (r && r.plans) applyPlansLocal(r.plans); } catch(e){}
+}
+window.savePlans = savePlans; window.syncPlans = syncPlans;
+
 function activatePlan(key, days){
   const s = state.subscription;
   s.plan = key; s.status='active'; s.activatedAt = Date.now();
@@ -1815,13 +1887,15 @@ const PAGES = {
   'customers':pageCustomers, 'inventory':pageInventory, 'billing':pageBilling, 'reports':pageReports, 'settings':pageSettings,
   'admin':()=> isAdmin()?pageAdminDash():pageAdminLogin(),
   'admin-orders':pageAdminOrders, 'admin-pricing':pageAdminPricing, 'admin-printers':pageAdminPrinters,
-  'admin-staff':pageAdminStaff, 'admin-inventory':pageAdminInventory, 'admin-logs':pageAdminLogs, 'admin-settings':pageAdminSettings, 'admin-subscription':pageAdminSubscription,
+  'admin-staff':pageAdminStaff, 'admin-inventory':pageAdminInventory, 'admin-logs':pageAdminLogs, 'admin-settings':pageAdminSettings, 'admin-plans':pageAdminPlans,
   'admin-clients':pageAdminClients,
 };
 function render(){
   const route = currentRoute();
   const key = routeKey();
   const isTrack = route.startsWith('track');
+  const inAdminNow = key.startsWith('admin');
+  document.body.classList.toggle('admin-mode', inAdminNow);
   if ($('#app')) $('#app').classList.toggle('public-mode', isTrack);
   const parts = route.split('/');
   const fn = isTrack ? () => (parts[1]==='phone' ? pageTrack(null, parts[2]) : pageTrack(parts[1]))
@@ -1836,6 +1910,9 @@ function render(){
   renderSidebar();
   const fab = $('#fabNew'); if (fab) fab.style.display = (route.startsWith('admin') || isTrack) ? 'none' : '';
   checkSubscription();
+  updateLockScreen();
+  paintProfile();
+  if (key==='admin') paintAdminHealth();
   animateCounters();
   bindPageEvents();
   window.scrollTo({top:0, behavior:'smooth'});
@@ -1907,6 +1984,7 @@ function init(){
   };
   tickClock(); setInterval(tickClock, 1000);
   setInterval(checkSubscription, 60000);
+  setInterval(syncPlans, 300000);
   setTimeout(syncLicense, 2000);
   setInterval(syncLicense, 60000);
 
@@ -1971,6 +2049,10 @@ function init(){
         setTimeout(()=> toast('Welcome to ' + (state.shop.name||'TRUE VENDO') + '! 🖨️', 'success', '👋'), 700);
         // cloud: pull this shop's latest state if available, else push local
         if (state.cloud && state.cloud.enabled) pullFromCloud(true);
+        // owner session: no PIN -> auto sign-in (unless logged out in this tab); PIN -> lock screen
+        if (!state.shop.pin && sessionStorage.getItem('printos_owner_out') !== '1') sessionStorage.setItem('printos_owner_in', '1');
+        syncPlans();
+        updateLockScreen();
       }, 350);
     }
   }, 110);
