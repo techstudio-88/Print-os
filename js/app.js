@@ -171,7 +171,7 @@ function updateBlockScreen(){
   const bs = $('#blockScreen'); if (!bs) return;
   const route = currentRoute();
   const blocked = state.subscription.status==='blocked';
-  if (blocked && !route.startsWith('admin')){
+  if (blocked && !route.startsWith('admin') && !route.startsWith('track')){
     $('#blockLogo').src = state.shop.logo || 'assets/logo.png';
     $('#blockTitle').textContent = state.subscription.blockReason==='trial' ? 'Trial Ended' : 'Subscription Blocked';
     $('#blockMsg').textContent = state.subscription.blockReason==='trial'
@@ -696,6 +696,7 @@ function openJobDetails(id){
       ${['Pending','In Queue'].includes(o.status)?`<button class="btn btn-primary" onclick="startJob('${o.id}');closeModal()">${icon('play')} Start Printing</button>`:''}
       ${o.status==='Printing'?`<button class="btn btn-green" onclick="finishJob('${o.id}')">${icon('check')} Mark Ready</button>`:''}
       <button class="btn" onclick="viewInvoice('${o.id}')">${icon('receipt')} Invoice</button>
+      <button class="btn" onclick="showOrderQR('${o.id}')">${icon('scan')} Customer QR</button>
       <button class="btn" onclick="closeModal()">Close</button>
     </div>`);
 }
@@ -785,7 +786,7 @@ function pageInventory(){
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Material <span class="grad-text">Inventory</span></h1><p>Paper, ink, vinyl & consumables stock</p></div>
   <div class="head-actions"><button class="btn btn-primary" onclick="restockModal()">${icon('upload')} Restock Item</button></div></div>
-  <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+  <div class="stats-3">
     <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">${icon('box')}</div></div><div class="stat-val" data-count="${state.inventory.length}">0</div><div class="stat-label">Total Items</div></div>
     <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('alert')}</div></div><div class="stat-val" data-count="${state.inventory.filter(i=>i.stock<=i.min).length}">0</div><div class="stat-label">Low Stock</div></div>
     <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div></div><div class="stat-val" data-count="${state.inventory.reduce((a,i)=>a+i.stock*i.price,0)}" data-prefix="₹">₹0</div><div class="stat-label">Stock Value</div></div>
@@ -829,7 +830,7 @@ function pageBilling(){
   const total = state.orders.filter(o=>o.status!=='Cancelled').reduce((a,o)=>a+o.amount,0);
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Billing & <span class="grad-text">Invoices</span></h1><p>Generate GST invoices and print receipts</p></div></div>
-  <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+  <div class="stats-3">
     <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div></div><div class="stat-val" data-count="${total}" data-prefix="₹">₹0</div><div class="stat-label">Total Billed</div></div>
     <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('receipt')}</div></div><div class="stat-val" data-count="${delivered.length}">0</div><div class="stat-label">Invoices Issued</div></div>
     <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('wallet')}</div></div><div class="stat-val" data-count="${Math.round(total*0.18)}" data-prefix="₹">₹0</div><div class="stat-label">GST Collected</div></div>
@@ -895,6 +896,21 @@ function pageSettings(){
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Shop <span class="grad-text">Settings</span></h1><p>Business profile & preferences</p></div></div>
   <div class="settings-grid">
+    <div class="card reveal" style="--d:0;grid-column:1/-1">
+      <div class="card-title">${icon('scan')} Customer Panel (QR)</div>
+      <p class="muted" style="font-size:13px;margin:6px 0 12px">Counter pe ye QR lagao. Customer scan karke order ID ya mobile se apna print status dekh sakta hai. Har order ka alag QR Orders/Queue me milega.</p>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <div>${qrImg(trackUrl(), 5)}</div>
+        <div style="flex:1;min-width:200px">
+          <div class="muted" style="font-size:12px;word-break:break-all;margin-bottom:10px">${trackUrl()}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-sm" onclick="copyText('${trackUrl()}')">${icon('copy')} Copy Link</button>
+            <a class="btn btn-sm btn-primary" href="${trackUrl()}" target="_blank" rel="noopener">${icon('zap')} Open Customer Panel</a>
+            <button class="btn btn-sm" onclick="window.print()">${icon('printer')} Print QR</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="card reveal" style="--d:1">
       <div class="card-title">${icon('home')} Business Profile</div>
       <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
@@ -1253,7 +1269,7 @@ function pageAdminSubscription(){
   };
   return `
   <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('card')}</span><div style="flex:1"><h3>Subscription & Plans</h3><p>Client plan, 3-day trial & pricing — sab clients ke liye yahan se control karo. Trial khatam hone pe app apne aap block ho jayega.</p></div></div>
-  <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+  <div class="stats-3">
     <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">${icon('card')}</div>${statusPillHtml}</div><div class="stat-val" style="font-size:24px">${esc(plan.name)}</div><div class="stat-label">Current Plan · ${money(plan.price)}/${plan.period}</div></div>
     <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('clock')}</div></div><div class="stat-val" style="font-size:24px">${daysLeft===null?'Unlimited':daysLeft+' days'}</div><div class="stat-label">${s.status==='trial'?'Trial ends: '+fmtDate(s.trialEndsAt):(s.expiresAt?'Expires: '+fmtDate(s.expiresAt):'No expiry date')}</div></div>
     <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('users')}</div></div><div class="stat-val" style="font-size:24px">${esc(state.shop.name)}</div><div class="stat-label">${esc(state.shop.owner)} · ${esc(state.shop.phone)}</div></div>
@@ -1332,6 +1348,109 @@ function activateCustomDays(){ activatePlan(state.subscription.plan, Number($('#
 window.activatePlan = activatePlan; window.startTrial = startTrial; window.extendTrial = extendTrial;
 window.blockNow = blockNow; window.savePlanPrices = savePlanPrices; window.activateCustomDays = activateCustomDays;
 
+/* ---------------- Customer Panel (QR scan -> live order tracking) ---------------- */
+const TRACK_STEPS = [
+  {k:'Pending', l:'Received', ico:'receipt'},
+  {k:'In Queue', l:'In Queue', ico:'layers'},
+  {k:'Printing', l:'Printing', ico:'printer'},
+  {k:'Ready', l:'Ready', ico:'check'},
+  {k:'Delivered', l:'Picked up', ico:'zap'}
+];
+function baseUrl(){ return location.href.split('#')[0]; }
+function trackUrl(id){ return baseUrl() + '#/track' + (id ? '/' + encodeURIComponent(id) : ''); }
+function qrImg(text, size=6){
+  try{
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    return q.createImgTag(size, 8).replace('<img ', '<img class="qr-img" alt="QR code" ');
+  }catch(e){ return '<div class="muted">QR unavailable</div>'; }
+}
+function pageTrack(id){
+  const shop = state.shop;
+  const brand = `<div class="track-brand"><img src="${shop.logo||'assets/logo.png'}" alt="logo"/><div><b>${esc(shop.name)}</b><span>${esc(shop.tagline||'')}</span></div></div>`;
+  let order = id ? orderById(decodeURIComponent(id)) : null;
+  let msg = '';
+  if (!order && id){ msg = `<div class="track-msg">Order <b>${esc(decodeURIComponent(id))}</b> nahi mila. ID check karke dobara try karo.</div>`; }
+  const lookupForm = `
+    <form class="card track-form reveal" style="--d:1" onsubmit="event.preventDefault();trackLookup(this.q.value)">
+      <div class="card-title">${icon('search')} Apna order track karo</div>
+      <p class="muted" style="margin:6px 0 12px;font-size:13px">Order ID (jaise ${esc((state.orders[0]||{}).id||'ORD-1001')}) ya registered mobile number likho.</p>
+      <div class="track-input"><input name="q" placeholder="Order ID ya mobile number" autocomplete="off" required/><button class="btn btn-primary" type="submit">${icon('search')} Track</button></div>
+    </form>`;
+  if (!order){
+    return `
+    <div class="track-wrap">
+      ${brand}
+      ${msg}
+      ${lookupForm}
+      <div class="card reveal" style="--d:2;text-align:center">
+        <div class="card-title" style="justify-content:center">${icon('scan')} Scan karo, track karo</div>
+        <p class="muted" style="font-size:13px;margin:6px 0 14px">Counter ka QR scan karke kisi bhi waqt apna print status dekh sakte ho.</p>
+        ${qrImg(trackUrl(), 5)}
+      </div>
+      <div class="track-contact reveal" style="--d:3">${icon('home')} ${esc(shop.address||'')}<br>${icon('phone')} ${esc(shop.phone||'')}</div>
+    </div>`;
+  }
+  const idx = Math.max(0, TRACK_STEPS.findIndex(s=>s.k===order.status));
+  const steps = TRACK_STEPS.map((s,i)=>{
+    const cls = i<idx || (order.status==='Delivered') ? 'done' : (i===idx ? 'now' : '');
+    const line = i<TRACK_STEPS.length-1 ? `<div class="t-line ${i<idx?'done':''}"></div>` : '';
+    return `<div class="t-step ${cls}"><div class="t-dot">${i<idx||order.status==='Delivered'?icon('check'):icon(s.ico)}</div><div class="t-label">${s.l}</div></div>${line}`;
+  }).join('');
+  const readyMsg = order.status==='Ready' ? 'Aapka order ready hai — counter pe aakar le jaiye. 🎉'
+    : order.status==='Delivered' ? 'Order deliver ho chuka hai. Dhanyavaad! 🙏'
+    : order.status==='Printing' ? 'Aapka print abhi ho raha hai.'
+    : 'Aapka order queue me hai, jald hi shuru hoga.';
+  return `
+  <div class="track-wrap">
+    ${brand}
+    ${lookupForm}
+    <div class="card track-card reveal" style="--d:2">
+      <div class="job-head"><span class="j-ico">${order.ico||icon('printer')}</span><div><div class="j-name">${esc(order.product)}</div><div class="j-id">${order.id} · ${esc(order.customer)}</div></div><div style="margin-left:auto">${statusPill(order.status)}</div></div>
+      <div class="track-msg ok">${readyMsg}</div>
+      <div class="track-steps">${steps}</div>
+      <div class="bill-box" style="margin-top:16px">
+        <div class="bill-row"><span>Quantity</span><span>${order.qty}</span></div>
+        <div class="bill-row"><span>Due</span><span>${esc(order.due)}</span></div>
+        <div class="bill-row"><span>Amount</span><span>${money(order.amount)}</span></div>
+      </div>
+      <div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:6px"><span>Progress</span><span>${order.progress}%</span></div>${progressBar(order.progress)}</div>
+    </div>
+    <div class="card reveal" style="--d:3;text-align:center">
+      <div class="card-title" style="justify-content:center">${icon('scan')} Ye order ka QR</div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 10px">Receipt pe ye QR rakho — scan karke kabhi bhi status dekh sakte ho.</p>
+      ${qrImg(trackUrl(order.id), 4)}
+    </div>
+    <div class="track-contact reveal" style="--d:4">${icon('home')} ${esc(shop.address||'')}<br>${icon('phone')} ${esc(shop.phone||'')}</div>
+  </div>`;
+}
+function trackLookup(q){
+  q = (q||'').trim(); if(!q) return;
+  const byId = orderById(q.toUpperCase()) || orderById(q);
+  if (byId){ location.hash = '#/track/' + encodeURIComponent(byId.id); return; }
+  const digits = q.replace(/\D/g,'').slice(-10);
+  const cust = digits && state.customers.find(c => String(c.phone||'').replace(/\D/g,'').slice(-10) === digits);
+  const found = cust ? [...state.orders].reverse().find(o => o.customer && o.customer.toLowerCase()===cust.name.toLowerCase()) : null;
+  if (found){ location.hash = '#/track/' + encodeURIComponent(found.id); return; }
+  toast('Order nahi mila — ID ya number check karo', 'error', '⚠️');
+}
+function showOrderQR(id){
+  const o = orderById(id); if(!o) return;
+  openModal(`${modalHead(icon('scan')+' Customer QR')}
+    <div style="text-align:center">
+      <p class="muted" style="font-size:13px;margin-bottom:12px">${o.id} · ${esc(o.customer)} — customer ye QR scan karke status dekh sake.</p>
+      ${qrImg(trackUrl(o.id), 7)}
+      <div class="muted" style="font-size:12px;margin-top:10px;word-break:break-all">${trackUrl(o.id)}</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="copyText('${trackUrl(o.id)}')">${icon('copy')} Copy Link</button>
+      <a class="btn btn-primary" href="${trackUrl(o.id)}" target="_blank" rel="noopener">${icon('zap')} Open</a>
+    </div>`);
+}
+function copyText(t){
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(()=>toast('Link copied 📋','success','📋')).catch(()=>toast('Copy nahi hua — manually copy karo','error','⚠️'));
+}
+window.showOrderQR = showOrderQR; window.copyText = copyText; window.trackLookup = trackLookup;
+
 /* ---------------- Router ---------------- */
 const PAGES = {
   'dashboard':pageDashboard, 'new-order':pageNewOrder, 'orders':pageOrders, 'queue':pageQueue,
@@ -1342,15 +1461,17 @@ const PAGES = {
 };
 function render(){
   const route = currentRoute();
-  const fn = PAGES[route] || pageDashboard;
-  const [title, crumb] = PAGE_TITLES[route] || ['Dashboard','Home / Dashboard'];
+  const isTrack = route.startsWith('track');
+  if ($('#app')) $('#app').classList.toggle('public-mode', isTrack);
+  const fn = isTrack ? () => pageTrack(route.split('/')[1]) : (PAGES[route] || pageDashboard);
+  const [title, crumb] = isTrack ? ['Order Tracking','Customer Panel'] : (PAGE_TITLES[route] || ['Dashboard','Home / Dashboard']);
   $('#pageTitle').textContent = title; $('#pageCrumb').textContent = crumb;
   document.title = title + ' · Print OS';
   const page = $('#page');
   page.style.animation='none'; void page.offsetWidth; page.style.animation='';
   page.innerHTML = fn();
   renderSidebar();
-  const fab = $('#fabNew'); if (fab) fab.style.display = route.startsWith('admin') ? 'none' : '';
+  const fab = $('#fabNew'); if (fab) fab.style.display = (route.startsWith('admin') || isTrack) ? 'none' : '';
   checkSubscription();
   animateCounters();
   bindPageEvents();
