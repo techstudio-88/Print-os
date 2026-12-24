@@ -64,14 +64,6 @@ ALTER TABLE public.printos_inventory ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.printos_staff ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.printos_logs ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY printos_all ON public.printos_settings FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY printos_all ON public.printos_orders FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY printos_all ON public.printos_customers FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY printos_all ON public.printos_products FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY printos_all ON public.printos_printers FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY printos_all ON public.printos_inventory FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY printos_all ON public.printos_staff FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY printos_all ON public.printos_logs FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 -- Client licensing (owner-side activation codes)
 create table if not exists public.printos_licenses (
