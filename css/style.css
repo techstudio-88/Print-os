@@ -616,3 +616,49 @@ tbody tr:last-child td{border-bottom:none}
 .track-order b{display:block;font-size:14px;color:var(--text)}
 .track-order span{font-size:12px;color:var(--muted)}
 .track-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+/* ===== Payment popup (blocked owner) ===== */
+.block-screen{overflow-y:auto;align-items:flex-start}
+.block-card.pay-card{margin:auto;max-width:520px;text-align:left}
+.block-card.pay-card h2,.block-card.pay-card>p{text-align:center}
+.pay-plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.pay-plan{border:1.5px solid var(--line2);border-radius:16px;padding:13px;background:var(--panel2);transition:transform .25s,box-shadow .25s}
+.pay-plan:hover{transform:translateY(-2px)}
+.pay-plan.cur{border-color:var(--red);box-shadow:0 8px 22px rgba(220,38,38,.15)}
+.pay-plan b{font-size:15px;color:var(--text)}
+.pay-price{font-family:var(--display);font-size:22px;font-weight:900;color:var(--text);margin:4px 0 6px}
+.pay-price span{font-size:12px;color:var(--muted);font-weight:600}
+.pay-plan ul{list-style:none;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.pay-box{border:1px dashed var(--line2);border-radius:16px;padding:12px;margin-bottom:12px;font-size:12.5px;color:var(--muted);text-align:center}
+.pay-upi{font-size:15px;color:var(--text);margin-bottom:4px;display:flex;gap:6px;justify-content:center;align-items:center}
+.pay-wa{width:100%;justify-content:center;margin-bottom:16px}
+.pay-code{display:flex;flex-direction:column;gap:10px}
+.pay-code label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.pay-code input{text-align:center;font-size:22px;letter-spacing:6px;font-weight:800}
+.pay-err{min-height:18px;font-size:12.5px;color:var(--red);font-weight:700;text-align:center}
+
+/* ===== Shared form/detail helpers ===== */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:13.5px;align-items:center}
+.kv b{color:var(--muted);font-weight:700}
+.kv span{color:var(--text);font-weight:600;min-width:0;overflow-wrap:anywhere}
+.chip-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.filter-chip{padding:7px 14px;border-radius:99px;border:1px solid var(--line2);background:var(--panel);font-weight:700;font-size:12.5px;color:var(--muted);cursor:pointer;font-family:inherit;transition:transform .2s}
+.filter-chip:hover{transform:translateY(-1px)}
+.filter-chip.on{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(220,38,38,.25)}
+
+/* ===== Client manager ===== */
+.client-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.client-card{cursor:pointer;min-width:0;transition:transform .25s,box-shadow .25s}
+.client-card:hover{transform:translateY(-3px)}
+.cc-top{display:flex;align-items:center;gap:10px;min-width:0}
+.cc-av{width:42px;height:42px;font-size:17px;flex-shrink:0}
+.cc-name{font-weight:800;font-size:15px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc-sub{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc-meta{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:12px 0 10px;font-weight:600}
+.cc-meta span{display:inline-flex;align-items:center;gap:5px}
+.cc-meta .ico svg{width:14px;height:14px}
+.cc-code{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.cc-code b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:1.5px;color:var(--text);flex:1}
+.code-big{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:900;letter-spacing:4px;color:var(--text);background:var(--panel2);border:1.5px dashed var(--red);border-radius:16px;padding:14px;text-align:center;margin:14px 0 10px}
+@media(max-width:560px){.pay-plans,.two-col{grid-template-columns:1fr}.code-big{font-size:21px;letter-spacing:2px}.client-grid{grid-template-columns:1fr}}

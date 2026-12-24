@@ -70,3 +70,12 @@ admin/index.html    — /admin redirect
 ```
 
 Built with vanilla HTML/CSS/JS — zero dependencies, works offline (cloud sync optional).
+
+## 🔑 Client Licensing (Owner-only /admin)
+- `#/admin/clients` — har shop owner (client) ki list: shop, owner, phone, plan, expiry, status
+- **Add Client** → 11-digit activation code automatically banta hai (copy/message template ready)
+- Client detail (`#/admin/clients/<id>`): owner details edit, **Rotate Code** (purana code turant band), plan change, **+30/+90/+1 saal/Unlimited**, expiry date, **Block / Unblock**, delete
+- Shop owner ka app har 60s me code verify karta hai → expire / block / rotate hone par payment popup dikhta hai; naya code daalne par chalu
+- Payment details: `js/app.js` me `const PAY = {...}` (UPI ID, WhatsApp number) — apni details daalein
+- Owner Settings → **Plan & Activation** (code enter) aur **Demo Data Reset** (shop profile/plan/code nahi hatega)
+- Setup: Supabase table `printos_licenses` (see `supabase/schema.sql`)

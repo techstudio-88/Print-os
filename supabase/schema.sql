@@ -70,3 +70,23 @@ CREATE POLICY printos_all ON public.printos_printers FOR ALL TO anon, authentica
 CREATE POLICY printos_all ON public.printos_inventory FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY printos_all ON public.printos_staff FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY printos_all ON public.printos_logs FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- Client licensing (owner-side activation codes)
+create table if not exists public.printos_licenses (
+  id text primary key,
+  code text unique not null,
+  shop_name text not null default '',
+  owner text not null default '',
+  phone text not null default '',
+  email text not null default '',
+  city text not null default '',
+  plan text not null default 'pro',
+  status text not null default 'active',
+  expires_at timestamptz,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  rotated_at timestamptz not null default now()
+);
+alter table public.printos_licenses enable row level security;
+drop policy if exists printos_lic_all on public.printos_licenses;
+create policy printos_lic_all on public.printos_licenses for all to anon, authenticated using (true) with check (true);
