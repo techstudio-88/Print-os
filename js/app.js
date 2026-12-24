@@ -25,8 +25,10 @@ const SEED_PRODUCTS = [
   {id:'p11', name:'Canvas Print', ico:'🎨', price:899, unit:'12×18 in', time:'3 days'},
   {id:'p12', name:'Vinyl Board', ico:'🪧', price:599, unit:'2×3 ft', time:'24 hrs'},
 ];
+const DEFAULT_SUPABASE = { url:'https://ypqzwkbiwnhefqqtqgog.supabase.co', anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlwcXp3a2Jpd25oZWZxcXRxZ29nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5OTcwMzksImV4cCI6MjExMzU3MzAzOX0.mLMiteu1D4DlF1jO7GppCWVm4ZY2ZWP3mJ8k26ROMeg', enabled:true };
 const SEED = () => ({
-  shop: { name:'Print OS Studio', owner:'Admin', phone:'+91 98765 43210', address:'Main Market, Moradabad, UP', gst:'09ABCDE1234F1Z5', goal:10000 },
+  shop: { name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626', owner:'Admin', phone:'+91 98765 43210', address:'Main Market, Moradabad, UP', gst:'09ABCDE1234F1Z5', goal:10000 },
+  supabase: JSON.parse(JSON.stringify(DEFAULT_SUPABASE)),
   products: JSON.parse(JSON.stringify(SEED_PRODUCTS)),
   customers: [
     {id:'c1', name:'Rahul Sharma', phone:'9876543210', email:'rahul@gmail.com', orders:12, spent:8450, last:'Today'},
@@ -92,8 +94,97 @@ const SEED = () => ({
 let state;
 try { state = JSON.parse(localStorage.getItem(LS_KEY)) || SEED(); } catch(e){ state = SEED(); }
 if (!state.products) state = SEED();
-function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+// migrate older saves: fill new branding + supabase fields
+state.shop = Object.assign({ name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626' }, state.shop);
+if (state.shop.name === 'Print OS Studio') state.shop.name = 'TRUE VENDO';
+state.supabase = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SUPABASE)), state.supabase||{});
+let _sbTimer = null;
+function save(){
+  localStorage.setItem(LS_KEY, JSON.stringify(state));
+  if (state.supabase && state.supabase.enabled && state.supabase.url && state.supabase.anonKey){
+    clearTimeout(_sbTimer);
+    _sbTimer = setTimeout(()=> pushToSupabase(true), 1500);
+  }
+}
 function log(ico, text){ state.logs.unshift({ico, text, time:'Just now'}); state.logs = state.logs.slice(0,30); save(); }
+
+/* ---------------- Branding (logo, name, tagline, theme color) ---------------- */
+function applyBranding(){
+  const s = state.shop;
+  const logo = s.logo || 'assets/logo.png';
+  const bl = $('#brandLogo'); if (bl) bl.src = logo;
+  const sl = $('#splashLogo'); if (sl) sl.src = logo;
+  const fav = $('#faviconLink'); if (fav) fav.href = logo;
+  const name = s.name || 'TRUE VENDO';
+  const parts = name.trim().split(/\s+/);
+  const bn = $('#brandName');
+  if (bn) bn.innerHTML = parts.length>1 ? esc(parts[0])+' <span>'+esc(parts.slice(1).join(' '))+'</span>' : esc(name);
+  const st = $('#splashTitle');
+  if (st) st.innerHTML = parts.length>1 ? esc(parts[0])+' <span>'+esc(parts.slice(1).join(' '))+'</span>' : esc(name);
+  const sub = $('#splashSub'); if (sub) sub.textContent = s.tagline || 'Your Trusted Local Vendor';
+  const ft = $('#footerText'); if (ft) ft.textContent = name + ' · Print OS v2.0 · ' + (s.tagline || '');
+  document.title = name + ' · Print OS';
+  // primary theme color -> override brand CSS vars
+  const c = s.primaryColor || '#DC2626';
+  const root = document.documentElement.style;
+  root.setProperty('--violet', c); root.setProperty('--cyan', c);
+  root.setProperty('--magenta', c); root.setProperty('--blue', c); root.setProperty('--red', c);
+  root.setProperty('--grad', `linear-gradient(135deg, ${c}, ${c} 55%, ${c})`);
+  root.setProperty('--grad2', `linear-gradient(135deg, ${c}, ${c})`);
+}
+window.applyBranding = applyBranding;
+
+/* ---------------- Supabase sync (PostgREST via fetch, anon key) ---------------- */
+function sbHeaders(){ return { 'apikey': state.supabase.anonKey, 'Authorization': 'Bearer ' + state.supabase.anonKey, 'Content-Type': 'application/json' }; }
+async function sbRequest(path, opts={}){
+  const res = await fetch(state.supabase.url + '/rest/v1/' + path, { headers: sbHeaders(), ...opts });
+  if (!res.ok) throw new Error('Supabase ' + res.status + ': ' + (await res.text()).slice(0,160));
+  const txt = await res.text();
+  return txt ? JSON.parse(txt) : null;
+}
+async function pushToSupabase(silent=false){
+  if (!state.supabase.enabled || !state.supabase.url || !state.supabase.anonKey) return false;
+  try {
+    // 1) full state snapshot (single source of truth for the app)
+    await sbRequest('printos_settings', { method:'POST', headers:{...sbHeaders(), 'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify({ key:'app_state', value: state, updated_at: new Date().toISOString() }) });
+    // 2) structured tables (queryable in Supabase dashboard)
+    const up = async (table, rows) => { if (rows && rows.length) await sbRequest(table, { method:'POST', headers:{...sbHeaders(), 'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify(rows) }); };
+    await up('printos_orders', state.orders.map(o=>({ id:o.id, customer:o.customer, product:o.product, ico:o.ico, qty:o.qty, amount:o.amount, status:o.status, progress:o.progress, date:o.date, due:o.due, printer:o.printer, file:o.file||null })));
+    await up('printos_customers', state.customers.map(c=>({ id:c.id, name:c.name, phone:c.phone, email:c.email, orders:c.orders, spent:c.spent, last:c.last })));
+    await up('printos_products', state.products.map(p=>({ id:p.id, name:p.name, ico:p.ico, price:p.price, unit:p.unit, time:p.time })));
+    await up('printos_printers', state.printers.map(p=>({ id:p.id, name:p.name, type:p.type, status:p.status, ink:p.ink, jobs:p.jobs })));
+    await up('printos_inventory', state.inventory.map(i=>({ id:i.id, name:i.name, ico:i.ico, stock:i.stock, unit:i.unit, min:i.min, price:i.price })));
+    await up('printos_staff', state.staff.map(s=>({ id:s.id, name:s.name, role:s.role, phone:s.phone, status:s.status, joined:s.joined })));
+    // logs: replace snapshot
+    await sbRequest('printos_logs?1=1', { method:'DELETE', headers: sbHeaders() });
+    if (state.logs.length) await sbRequest('printos_logs', { method:'POST', headers: sbHeaders(), body: JSON.stringify(state.logs.map(l=>({ ico:l.ico, text:l.text, time:l.time }))) });
+    if (!silent) toast('☁️ Synced to Supabase', 'success', '☁️');
+    return true;
+  } catch(e){ if (!silent) toast('☁️ Supabase sync failed: ' + e.message, 'error', '⚠️'); return false; }
+}
+async function pullFromSupabase(){
+  if (!state.supabase.enabled || !state.supabase.url || !state.supabase.anonKey){ toast('Supabase not configured', 'error', '⚠️'); return; }
+  try {
+    const rows = await sbRequest('printos_settings?key=eq.app_state&select=value,updated_at');
+    if (rows && rows.length && rows[0].value && rows[0].value.products){
+      state = rows[0].value;
+      state.shop = Object.assign({ name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626' }, state.shop);
+      state.supabase = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SUPABASE)), state.supabase||{});
+      localStorage.setItem(LS_KEY, JSON.stringify(state));
+      applyBranding(); render();
+      toast('☁️ Data pulled from Supabase', 'success', '☁️');
+    } else toast('No cloud data found yet — local data pushed instead', 'info', '☁️'), await pushToSupabase(true);
+  } catch(e){ toast('☁️ Pull failed: ' + e.message, 'error', '⚠️'); }
+}
+async function testSupabase(){
+  const el = $('#sbStatus'); if (el) el.textContent = '⏳ Testing connection…';
+  try {
+    await sbRequest('printos_settings?select=key&limit=1');
+    if (el) el.textContent = '✅ Connected to ' + state.supabase.url;
+    toast('Supabase connected! ✅', 'success', '☁️');
+  } catch(e){ if (el) el.textContent = '❌ ' + e.message; toast('Connection failed', 'error', '⚠️'); }
+}
+window.pushToSupabase = pushToSupabase; window.pullFromSupabase = pullFromSupabase; window.testSupabase = testSupabase;
 const isAdmin = () => sessionStorage.getItem('printos_admin') === '1';
 const orderById = id => state.orders.find(o=>o.id===id);
 const todayRevenue = () => state.orders.filter(o=>o.date===todayStr() && o.status!=='Cancelled').reduce((a,o)=>a+o.amount,0);
@@ -108,7 +199,7 @@ function toast(msg, type='success', ico){
   setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(), 380); }, 3400);
 }
 function confetti(){
-  const colors = ['#22D3EE','#8B5CF6','#F472B6','#FACC15','#34D399'];
+  const colors = ['#EF4444','#DC2626','#F43F5E','#FCA5A5','#16A34A','#FFFFFF'];
   for(let i=0;i<50;i++){
     const c = document.createElement('div');
     c.className='confetti';
@@ -151,8 +242,8 @@ function lineChart(data, w=640, h=220){
   const dots = pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="var(--cyan)" stroke="var(--panel)" stroke-width="2"><title>${money(data[i])}</title></circle>`).join('');
   const labels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>`<text x="${(i/(data.length-1))*w}" y="${h-2}" text-anchor="middle" font-size="11" fill="var(--muted)">${d}</text>`).join('');
   return `<svg class="chart-svg" viewBox="0 0 ${w} ${h+16}" preserveAspectRatio="none">
-    <defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8B5CF6" stop-opacity=".45"/><stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/></linearGradient>
-    <linearGradient id="lg2" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#22D3EE"/><stop offset="100%" stop-color="#F472B6"/></linearGradient></defs>
+    <defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#DC2626" stop-opacity=".35"/><stop offset="100%" stop-color="#DC2626" stop-opacity="0"/></linearGradient>
+    <linearGradient id="lg2" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#EF4444"/><stop offset="100%" stop-color="#991B1B"/></linearGradient></defs>
     <path class="chart-area" d="${area}" fill="url(#lg1)"/>
     <path class="chart-line" d="${line}" fill="none" stroke="url(#lg2)" stroke-width="3.5" stroke-linecap="round"/>
     ${dots}${labels}</svg>`;
@@ -221,7 +312,7 @@ function renderSidebar(){
       ${n.id==='admin-orders'?`<span class="nav-badge">${state.orders.length}</span>`:''}
     </a>`).join('') + (inAdmin?`<a href="#/dashboard" class="nav-item" style="animation:fadeUp .4s .3s both"><span class="nav-ico">↩️</span><span class="nav-label">Back to App</span></a>`:'');
   $('#sideSectionLabel').textContent = inAdmin ? 'ADMIN PANEL' : 'MAIN MENU';
-  $('#brandSub').textContent = inAdmin ? 'Admin Console' : 'Printing Studio';
+  $('#brandSub').textContent = inAdmin ? 'Admin Console' : (state.shop.tagline || 'Your Trusted Local Vendor');
   $('#adminLink').style.display = inAdmin ? 'none' : 'flex';
   const rev = todayRevenue(), goal = state.shop.goal||10000;
   $('#goalNow').textContent = money(rev); $('#goalTarget').textContent = money(goal);
@@ -256,7 +347,7 @@ function pageDashboard(){
   const ready = state.orders.filter(o=>o.status==='Ready');
   const rev = todayRevenue();
   const lowStock = state.inventory.filter(i=>i.stock<=i.min);
-  const counts = ['Pending','In Queue','Printing','Ready','Delivered'].map(s=>({label:s, value:state.orders.filter(o=>o.status===s).length, color:{Pending:'#FACC15','In Queue':'#3B82F6',Printing:'#8B5CF6',Ready:'#22D3EE',Delivered:'#34D399'}[s]}));
+  const counts = ['Pending','In Queue','Printing','Ready','Delivered'].map(s=>({label:s, value:state.orders.filter(o=>o.status===s).length, color:{Pending:'#FB923C','In Queue':'#F87171',Printing:'#DC2626',Ready:'#F43F5E',Delivered:'#16A34A'}[s]}));
   return `
   <div class="page-head reveal" style="--d:0">
     <div><h1>Namaste, <span class="grad-text">${esc(state.shop.owner)}</span> 👋</h1><p>Here's what's happening at ${esc(state.shop.name)} today.</p></div>
@@ -264,19 +355,19 @@ function pageDashboard(){
   </div>
 
   <div class="stats-grid">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#22D3EE,#3B82F6);--sc2:#22D3EE">
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444">
       <div class="stat-top"><div class="stat-ico">💰</div><span class="stat-delta delta-up">▲ 18%</span></div>
       <div class="stat-val" data-count="${rev}" data-prefix="₹">₹0</div><div class="stat-label">Today's Revenue</div>
     </div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#8B5CF6,#F472B6);--sc2:#8B5CF6">
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626">
       <div class="stat-top"><div class="stat-ico">🧾</div><span class="stat-delta delta-up">▲ 12%</span></div>
       <div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div>
     </div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FACC15,#FB923C);--sc2:#FACC15">
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C">
       <div class="stat-top"><div class="stat-ico">🖨️</div><span class="stat-delta delta-up">${printing.length} live</span></div>
       <div class="stat-val" data-count="${active.length}">0</div><div class="stat-label">Active Jobs</div>
     </div>
-    <div class="card stat-card reveal" style="--d:4;--sc:linear-gradient(90deg,#34D399,#22D3EE);--sc2:#34D399">
+    <div class="card stat-card reveal" style="--d:4;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A">
       <div class="stat-top"><div class="stat-ico">✅</div><span class="stat-delta delta-up">${ready.length} ready</span></div>
       <div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Delivered').length}">0</div><div class="stat-label">Delivered Today</div>
     </div>
@@ -286,7 +377,7 @@ function pageDashboard(){
     <div class="card reveal" style="--d:5">
       <div class="card-title">📈 Revenue — This Week</div><div class="card-sub">Daily earnings across all services</div>
       <div class="chart-wrap">${lineChart(state.revenue)}</div>
-      <div class="legend"><span class="legend-item"><span class="legend-dot" style="background:#8B5CF6"></span>Revenue</span><span class="legend-item"><span class="legend-dot" style="background:#22D3EE"></span>Growth +24%</span></div>
+      <div class="legend"><span class="legend-item"><span class="legend-dot" style="background:#DC2626"></span>Revenue</span><span class="legend-item"><span class="legend-dot" style="background:#EF4444"></span>Growth +24%</span></div>
     </div>
     <div class="card reveal" style="--d:6">
       <div class="card-title">🎯 Order Status</div><div class="card-sub">Live breakdown of all jobs</div>
@@ -473,9 +564,9 @@ function pageQueue(){
   <div class="page-head reveal" style="--d:0"><div><h1>Print <span class="grad-text">Queue</span></h1><p>${q.length} jobs waiting · live simulation engine</p></div>
   <div class="head-actions"><button class="btn" onclick="simulateQueue()">▶ Simulate Printing</button><button class="btn btn-primary" onclick="location.hash='#/new-order'">＋ Add Job</button></div></div>
   <div class="grid-3">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#FACC15,#FB923C);--sc2:#FACC15"><div class="stat-top"><div class="stat-ico">⏳</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Pending').length}">0</div><div class="stat-label">Pending</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#3B82F6,#22D3EE);--sc2:#3B82F6"><div class="stat-top"><div class="stat-ico">📥</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='In Queue').length}">0</div><div class="stat-label">In Queue</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#8B5CF6,#F472B6);--sc2:#8B5CF6"><div class="stat-top"><div class="stat-ico">🖨️</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Printing').length}">0</div><div class="stat-label">Printing Now</div></div>
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">⏳</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Pending').length}">0</div><div class="stat-label">Pending</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#F87171,#DC2626);--sc2:#F87171"><div class="stat-top"><div class="stat-ico">📥</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='In Queue').length}">0</div><div class="stat-label">In Queue</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">🖨️</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Printing').length}">0</div><div class="stat-label">Printing Now</div></div>
   </div>
   <div class="card reveal" style="--d:4">
     <div class="card-title">🗂️ Job Queue</div><div class="card-sub">Jobs auto-advance when printing completes</div>
@@ -579,9 +670,9 @@ function pageInventory(){
   <div class="page-head reveal" style="--d:0"><div><h1>Material <span class="grad-text">Inventory</span></h1><p>Paper, ink, vinyl & consumables stock</p></div>
   <div class="head-actions"><button class="btn btn-primary" onclick="restockModal()">📥 Restock Item</button></div></div>
   <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#22D3EE,#3B82F6);--sc2:#22D3EE"><div class="stat-top"><div class="stat-ico">📦</div></div><div class="stat-val" data-count="${state.inventory.length}">0</div><div class="stat-label">Total Items</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#FACC15,#FB923C);--sc2:#FACC15"><div class="stat-top"><div class="stat-ico">⚠️</div></div><div class="stat-val" data-count="${state.inventory.filter(i=>i.stock<=i.min).length}">0</div><div class="stat-label">Low Stock</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#34D399,#22D3EE);--sc2:#34D399"><div class="stat-top"><div class="stat-ico">💰</div></div><div class="stat-val" data-count="${state.inventory.reduce((a,i)=>a+i.stock*i.price,0)}" data-prefix="₹">₹0</div><div class="stat-label">Stock Value</div></div>
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">📦</div></div><div class="stat-val" data-count="${state.inventory.length}">0</div><div class="stat-label">Total Items</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">⚠️</div></div><div class="stat-val" data-count="${state.inventory.filter(i=>i.stock<=i.min).length}">0</div><div class="stat-label">Low Stock</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">💰</div></div><div class="stat-val" data-count="${state.inventory.reduce((a,i)=>a+i.stock*i.price,0)}" data-prefix="₹">₹0</div><div class="stat-label">Stock Value</div></div>
   </div>
   <div class="table-wrap reveal" style="--d:4"><table>
     <thead><tr><th>Item</th><th>Stock</th><th>Level</th><th>Unit Price</th><th>Status</th><th>Adjust</th></tr></thead>
@@ -623,9 +714,9 @@ function pageBilling(){
   return `
   <div class="page-head reveal" style="--d:0"><div><h1>Billing & <span class="grad-text">Invoices</span></h1><p>Generate GST invoices and print receipts</p></div></div>
   <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#8B5CF6,#F472B6);--sc2:#8B5CF6"><div class="stat-top"><div class="stat-ico">💰</div></div><div class="stat-val" data-count="${total}" data-prefix="₹">₹0</div><div class="stat-label">Total Billed</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#34D399,#22D3EE);--sc2:#34D399"><div class="stat-top"><div class="stat-ico">🧾</div></div><div class="stat-val" data-count="${delivered.length}">0</div><div class="stat-label">Invoices Issued</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FACC15,#FB923C);--sc2:#FACC15"><div class="stat-top"><div class="stat-ico">🏦</div></div><div class="stat-val" data-count="${Math.round(total*0.18)}" data-prefix="₹">₹0</div><div class="stat-label">GST Collected</div></div>
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">💰</div></div><div class="stat-val" data-count="${total}" data-prefix="₹">₹0</div><div class="stat-label">Total Billed</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">🧾</div></div><div class="stat-val" data-count="${delivered.length}">0</div><div class="stat-label">Invoices Issued</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">🏦</div></div><div class="stat-val" data-count="${Math.round(total*0.18)}" data-prefix="₹">₹0</div><div class="stat-label">GST Collected</div></div>
   </div>
   <div class="card reveal" style="--d:4">
     <div class="card-title">🧾 All Invoices</div><div class="card-sub">Click Bill to view & print the invoice</div>
@@ -640,7 +731,7 @@ function viewInvoice(id){
   const sub = Math.round(o.amount/1.18), gst = o.amount-sub;
   openModal(`${modalHead('🧾 Invoice — INV-'+o.id)}
     <div class="invoice">
-      <div class="inv-head"><div><h2>🖨️ ${esc(state.shop.name)}</h2><div style="font-size:12.5px;color:#475569">${esc(state.shop.address)}<br>📞 ${esc(state.shop.phone)} · GSTIN: ${esc(state.shop.gst)}</div></div>
+      <div class="inv-head"><div style="display:flex;gap:12px;align-items:center"><img src="${esc(state.shop.logo||'assets/logo.png')}" alt="logo" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #FEE2E2;background:#fff"/><div><h2>${esc(state.shop.name)}</h2><div style="font-size:12.5px;color:#475569">${esc(state.shop.tagline||'')}<br>${esc(state.shop.address)}<br>📞 ${esc(state.shop.phone)} · GSTIN: ${esc(state.shop.gst)}</div></div></div>
       <div style="text-align:right"><div style="font-family:var(--mono);font-weight:700">INV-${o.id}</div><div style="font-size:12.5px;color:#475569">${todayStr()}</div></div></div>
       <p style="font-size:13.5px;margin-bottom:12px"><b>Billed To:</b> ${esc(o.customer)}<br><b>Order:</b> ${o.id} · <b>Status:</b> ${o.status}</p>
       <table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead>
@@ -662,9 +753,9 @@ function pageReports(){
   <div class="page-head reveal" style="--d:0"><div><h1>Business <span class="grad-text">Reports</span></h1><p>Insights, trends & top performers</p></div>
   <div class="head-actions"><button class="btn" onclick="exportCSV()">⬇ Export CSV</button></div></div>
   <div class="report-kpi">
-    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#22D3EE,#3B82F6);--sc2:#22D3EE"><div class="stat-top"><div class="stat-ico">💰</div><span class="stat-delta delta-up">▲ 24%</span></div><div class="stat-val" data-count="${state.revenue.reduce((a,b)=>a+b,0)}" data-prefix="₹">₹0</div><div class="stat-label">Week Revenue</div></div>
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#8B5CF6,#F472B6);--sc2:#8B5CF6"><div class="stat-top"><div class="stat-ico">🧾</div><span class="stat-delta delta-up">▲ 12%</span></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FACC15,#FB923C);--sc2:#FACC15"><div class="stat-top"><div class="stat-ico">🎟️</div><span class="stat-delta delta-up">▲ 8%</span></div><div class="stat-val" data-count="${Math.round(state.orders.reduce((a,o)=>a+o.amount,0)/Math.max(1,state.orders.length))}" data-prefix="₹">₹0</div><div class="stat-label">Avg. Order Value</div></div>
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">💰</div><span class="stat-delta delta-up">▲ 24%</span></div><div class="stat-val" data-count="${state.revenue.reduce((a,b)=>a+b,0)}" data-prefix="₹">₹0</div><div class="stat-label">Week Revenue</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">🧾</div><span class="stat-delta delta-up">▲ 12%</span></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">🎟️</div><span class="stat-delta delta-up">▲ 8%</span></div><div class="stat-val" data-count="${Math.round(state.orders.reduce((a,o)=>a+o.amount,0)/Math.max(1,state.orders.length))}" data-prefix="₹">₹0</div><div class="stat-label">Avg. Order Value</div></div>
   </div>
   <div class="grid-2">
     <div class="card reveal" style="--d:4"><div class="card-title">📊 Weekly Revenue</div><div class="card-sub">Bar chart · last 7 days</div><div style="margin-top:16px">${barChart(state.revenue,['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])}</div></div>
@@ -692,6 +783,7 @@ function pageSettings(){
       <div class="card-title">🏪 Business Profile</div>
       <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
         <div class="field"><label>Shop Name</label><input id="stName" value="${esc(s.name)}"/></div>
+        <div class="field"><label>Tagline</label><input id="stTagline" value="${esc(s.tagline||'')}"/></div>
         <div class="field"><label>Owner Name</label><input id="stOwner" value="${esc(s.owner)}"/></div>
         <div class="field"><label>Phone</label><input id="stPhone" value="${esc(s.phone)}"/></div>
         <div class="field"><label>Address</label><input id="stAddr" value="${esc(s.address)}"/></div>
@@ -717,9 +809,10 @@ function pageSettings(){
   </div>`;
 }
 function saveSettings(){
-  state.shop.name=$('#stName').value; state.shop.owner=$('#stOwner').value; state.shop.phone=$('#stPhone').value;
+  state.shop.name=$('#stName').value; state.shop.tagline=$('#stTagline')?$('#stTagline').value:state.shop.tagline;
+  state.shop.owner=$('#stOwner').value; state.shop.phone=$('#stPhone').value;
   state.shop.address=$('#stAddr').value; state.shop.gst=$('#stGst').value; state.shop.goal=Number($('#stGoal').value)||10000;
-  log('⚙️','Shop settings updated'); save(); renderSidebar(); toast('Settings saved 🎉');
+  log('⚙️','Shop settings updated'); save(); applyBranding(); renderSidebar(); toast('Settings saved 🎉');
 }
 function resetData(){ if(!confirm('Reset ALL data to demo defaults?'))return; localStorage.removeItem(LS_KEY); state=SEED(); save(); render(); toast('Data reset','info','🔄'); }
 window.saveSettings=saveSettings; window.resetData=resetData;
@@ -770,10 +863,10 @@ function pageAdminDash(){
   </div>
   <div class="page-head reveal" style="--d:1"><div><h1>Admin <span class="grad-text">Dashboard</span></h1><p>System overview & quick controls</p></div></div>
   <div class="stats-grid">
-    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#22D3EE,#3B82F6);--sc2:#22D3EE"><div class="stat-top"><div class="stat-ico">💰</div><span class="stat-delta delta-up">▲ 18%</span></div><div class="stat-val" data-count="${rev}" data-prefix="₹">₹0</div><div class="stat-label">Today's Revenue</div></div>
-    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#8B5CF6,#F472B6);--sc2:#8B5CF6"><div class="stat-top"><div class="stat-ico">🧾</div></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
-    <div class="card stat-card reveal" style="--d:4;--sc:linear-gradient(90deg,#FACC15,#FB923C);--sc2:#FACC15"><div class="stat-top"><div class="stat-ico">👥</div></div><div class="stat-val" data-count="${state.staff.length}">0</div><div class="stat-label">Staff Members</div></div>
-    <div class="card stat-card reveal" style="--d:5;--sc:linear-gradient(90deg,#34D399,#22D3EE);--sc2:#34D399"><div class="stat-top"><div class="stat-ico">🖨️</div></div><div class="stat-val" data-count="${state.printers.filter(p=>p.status!=='Offline').length}">0</div><div class="stat-label">Printers Online</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">💰</div><span class="stat-delta delta-up">▲ 18%</span></div><div class="stat-val" data-count="${rev}" data-prefix="₹">₹0</div><div class="stat-label">Today's Revenue</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">🧾</div></div><div class="stat-val" data-count="${state.orders.length}">0</div><div class="stat-label">Total Orders</div></div>
+    <div class="card stat-card reveal" style="--d:4;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">👥</div></div><div class="stat-val" data-count="${state.staff.length}">0</div><div class="stat-label">Staff Members</div></div>
+    <div class="card stat-card reveal" style="--d:5;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">🖨️</div></div><div class="stat-val" data-count="${state.printers.filter(p=>p.status!=='Offline').length}">0</div><div class="stat-label">Printers Online</div></div>
   </div>
   <div class="grid-2">
     <div class="card reveal" style="--d:6"><div class="card-title">📈 Revenue — This Week</div><div class="chart-wrap">${lineChart(state.revenue)}</div></div>
@@ -923,40 +1016,101 @@ window.clearLogs=clearLogs;
 
 function pageAdminSettings(){
   if(!adminGuard()) return '';
-  const s = state.shop;
+  const s = state.shop, sb = state.supabase;
+  const presets = ['#DC2626','#2563EB','#16A34A','#7C3AED','#EA580C','#DB2777','#0891B2','#111827'];
   return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">⚙️</span><div style="flex:1"><h3>System Settings</h3><p>Shop identity, security & data controls</p></div></div>
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">⚙️</span><div style="flex:1"><h3>System Settings</h3><p>Branding, shop identity, Supabase cloud & security — sab kuch yahan se change karo</p></div></div>
   <div class="settings-grid">
-    <div class="card reveal" style="--d:1"><div class="card-title">🏪 Shop Identity</div>
-      <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
-        <div class="field"><label>Shop Name</label><input id="asName" value="${esc(s.name)}"/></div>
-        <div class="field"><label>Owner</label><input id="asOwner" value="${esc(s.owner)}"/></div>
-        <div class="field"><label>Phone</label><input id="asPhone" value="${esc(s.phone)}"/></div>
-        <div class="field"><label>Address</label><input id="asAddr" value="${esc(s.address)}"/></div>
-        <div class="field"><label>GSTIN</label><input id="asGst" value="${esc(s.gst)}"/></div>
-        <div class="field"><label>Daily Goal (₹)</label><input id="asGoal" type="number" value="${s.goal}"/></div>
-        <button class="btn btn-primary" onclick="saveAdminSettings()">💾 Save System Settings</button>
+    <div>
+      <div class="card reveal" style="--d:1;margin-bottom:16px"><div class="card-title">🎨 Branding — Logo, Name & Theme Color</div>
+        <div style="display:flex;gap:16px;align-items:center;margin-top:16px;flex-wrap:wrap">
+          <img id="logoPreview" src="${esc(s.logo||'assets/logo.png')}" alt="Logo preview" style="width:92px;height:92px;object-fit:cover;border-radius:50%;border:3px solid var(--line2);background:#fff"/>
+          <div style="flex:1;min-width:200px">
+            <div class="field"><label>Upload Logo (PNG/JPG)</label><input type="file" id="logoInput" accept="image/*"/></div>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+              <button class="btn btn-sm" onclick="resetLogo()">↩ TRUE VENDO Logo</button>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
+          <div class="field"><label>Shop / Brand Name</label><input id="asName" value="${esc(s.name)}"/></div>
+          <div class="field"><label>Tagline</label><input id="asTagline" value="${esc(s.tagline||'')}"/></div>
+          <div class="field"><label>Theme Color (poora app isi color me badal jayega)</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input type="color" id="asColor" value="${esc(s.primaryColor||'#DC2626')}" style="width:56px;height:44px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);cursor:pointer;padding:4px"/>
+              ${presets.map(c=>`<button class="mini-btn" style="width:34px;height:34px;border-radius:10px;background:${c};border:2px solid ${s.primaryColor===c?'#fff':'transparent'};box-shadow:0 0 0 1px var(--line2)" title="${c}" onclick="document.getElementById('asColor').value='${c}'"></button>`).join('')}
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveBranding()">💾 Save Branding</button>
+        </div>
+      </div>
+      <div class="card reveal" style="--d:2"><div class="card-title">🏪 Shop Identity</div>
+        <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
+          <div class="field"><label>Owner</label><input id="asOwner" value="${esc(s.owner)}"/></div>
+          <div class="field"><label>Phone</label><input id="asPhone" value="${esc(s.phone)}"/></div>
+          <div class="field"><label>Address</label><input id="asAddr" value="${esc(s.address)}"/></div>
+          <div class="field"><label>GSTIN</label><input id="asGst" value="${esc(s.gst)}"/></div>
+          <div class="field"><label>Daily Goal (₹)</label><input id="asGoal" type="number" value="${s.goal}"/></div>
+          <button class="btn btn-primary" onclick="saveAdminSettings()">💾 Save Shop Details</button>
+        </div>
       </div>
     </div>
     <div>
-      <div class="card reveal" style="--d:2;margin-bottom:16px"><div class="card-title">🔐 Security</div>
+      <div class="card reveal" style="--d:3;margin-bottom:16px"><div class="card-title">☁️ Supabase Cloud Database</div>
+        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Data automatically cloud me sync hota hai. Tables: <span class="mono">printos_orders, printos_customers, printos_products…</span> (existing hotel project ke saath, alag tables).</p>
+        <div class="toggle-row"><div><b>Cloud Sync</b><div style="font-size:12px;color:var(--muted)">Auto-sync on every change</div></div><div class="switch ${sb.enabled?'on':''}" id="sbToggle" onclick="toggleSupabase(this)"></div></div>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+          <div class="field"><label>Project URL</label><input id="sbUrl" value="${esc(sb.url||'')}" placeholder="https://xxxx.supabase.co"/></div>
+          <div class="field"><label>Anon (Publishable) Key</label><input id="sbKey" value="${esc(sb.anonKey||'')}" placeholder="eyJhbGciOi…"/></div>
+        </div>
+        <div id="sbStatus" style="font-size:12.5px;color:var(--muted);margin-top:12px;font-family:var(--mono)">${sb.enabled?'🟢 Sync ON':'⚪ Sync OFF'}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn btn-sm" onclick="saveSupabaseConfig()">💾 Save Config</button>
+          <button class="btn btn-sm" onclick="testSupabase()">🔌 Test Connection</button>
+          <button class="btn btn-sm" onclick="pushToSupabase()">⬆ Push to Cloud</button>
+          <button class="btn btn-sm" onclick="pullFromSupabase()">⬇ Pull from Cloud</button>
+        </div>
+      </div>
+      <div class="card reveal" style="--d:4;margin-bottom:16px"><div class="card-title">🔐 Security</div>
         <div class="toggle-row"><div><b>Admin Password Protection</b><div style="font-size:12px;color:var(--muted)">Password: codvex.dev</div></div><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
         <div class="toggle-row"><div><b>Two-Factor Auth</b><div style="font-size:12px;color:var(--muted)">Extra login verification</div></div><div class="switch" onclick="this.classList.toggle('on');toast('2FA preference saved','info','🔐')"></div></div>
         <div class="toggle-row"><div><b>Auto-lock Panel</b><div style="font-size:12px;color:var(--muted)">Lock after 10 min idle</div></div><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
       </div>
-      <div class="card reveal" style="--d:3"><div class="card-title">💾 Data Management</div>
-        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Print OS v2.0 · Data stored locally in browser.</p>
+      <div class="card reveal" style="--d:5"><div class="card-title">💾 Data Management</div>
+        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Print OS v2.0 · Local + Supabase cloud backup.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportCSV()">⬇ Export Orders</button><button class="btn btn-danger" onclick="resetData()">🗑 Reset Data</button></div>
       </div>
     </div>
   </div>`;
 }
+function saveBranding(){
+  state.shop.name = $('#asName').value.trim() || 'TRUE VENDO';
+  state.shop.tagline = $('#asTagline').value.trim() || 'Your Trusted Local Vendor';
+  state.shop.primaryColor = $('#asColor').value || '#DC2626';
+  log('🎨', 'Branding updated: ' + state.shop.name); save(); applyBranding(); renderSidebar();
+  toast('Branding saved — poora app update ho gaya! 🎉');
+}
+function resetLogo(){ state.shop.logo = 'assets/logo.png'; save(); applyBranding(); const p=$('#logoPreview'); if(p) p.src='assets/logo.png'; toast('TRUE VENDO logo reset','info','↩️'); }
 function saveAdminSettings(){
-  state.shop.name=$('#asName').value; state.shop.owner=$('#asOwner').value; state.shop.phone=$('#asPhone').value;
+  state.shop.owner=$('#asOwner').value; state.shop.phone=$('#asPhone').value;
   state.shop.address=$('#asAddr').value; state.shop.gst=$('#asGst').value; state.shop.goal=Number($('#asGoal').value)||10000;
   log('⚙️','System settings updated by Admin'); save(); renderSidebar(); toast('System settings saved 🎉');
 }
-window.saveAdminSettings=saveAdminSettings;
+function toggleSupabase(el){
+  el.classList.toggle('on');
+  state.supabase.enabled = el.classList.contains('on');
+  save();
+  const st = $('#sbStatus'); if (st) st.textContent = state.supabase.enabled ? '🟢 Sync ON' : '⚪ Sync OFF';
+  toast(state.supabase.enabled ? '☁️ Cloud sync ON' : '☁️ Cloud sync OFF', 'info', '☁️');
+  if (state.supabase.enabled) pushToSupabase(true);
+}
+function saveSupabaseConfig(){
+  state.supabase.url = $('#sbUrl').value.trim().replace(/\/$/,'');
+  state.supabase.anonKey = $('#sbKey').value.trim();
+  save(); toast('Supabase config saved 💾'); testSupabase();
+}
+window.saveBranding=saveBranding; window.resetLogo=resetLogo; window.saveAdminSettings=saveAdminSettings;
+window.toggleSupabase=toggleSupabase; window.saveSupabaseConfig=saveSupabaseConfig;
 
 /* ---------------- Router ---------------- */
 const PAGES = {
@@ -998,6 +1152,20 @@ function bindPageEvents(){
     dz.addEventListener('drop', e=>{e.preventDefault(); dz.classList.remove('drag'); handle(e.dataTransfer.files);});
   }
   const qty = $('#noQty'); if(qty) qty.addEventListener('input', updateBill);
+  // Admin branding: logo upload -> base64 -> live preview + save
+  const logoInput = $('#logoInput');
+  if (logoInput) logoInput.addEventListener('change', ()=>{
+    const f = logoInput.files[0]; if (!f) return;
+    if (f.size > 800*1024){ toast('Logo file 800 KB se chhoti rakho', 'error', '⚠️'); return; }
+    const reader = new FileReader();
+    reader.onload = e => {
+      state.shop.logo = e.target.result;
+      const p = $('#logoPreview'); if (p) p.src = e.target.result;
+      save(); applyBranding();
+      toast('Logo upload ho gaya! Save Branding dabao 💾', 'success', '🖼️');
+    };
+    reader.readAsDataURL(f);
+  });
 }
 window.addEventListener('hashchange', render);
 
@@ -1013,11 +1181,12 @@ window.toggleTheme=toggleTheme;
 function closeSidebarMobile(){ $('#sidebar').classList.remove('open'); $('#sideOverlay').classList.remove('show'); }
 
 function init(){
-  // theme
-  const savedTheme = localStorage.getItem('printos_theme') || 'dark';
+  // theme (Red & White light by default)
+  const savedTheme = localStorage.getItem('printos_theme') || 'light';
   document.documentElement.dataset.theme = savedTheme;
   $('#themeBtn').textContent = savedTheme==='dark'?'☀️':'🌙';
   $('#themeBtn').addEventListener('click', toggleTheme);
+  applyBranding();
 
   // sidebar
   $('#collapseBtn').addEventListener('click', ()=> $('#sidebar').classList.toggle('collapsed'));
@@ -1075,7 +1244,20 @@ function init(){
         requestAnimationFrame(()=> app.classList.add('show'));
         if(!location.hash) location.hash = '#/dashboard';
         render();
-        setTimeout(()=> toast('Welcome to Print OS! 🖨️', 'success', '👋'), 700);
+        setTimeout(()=> toast('Welcome to ' + (state.shop.name||'TRUE VENDO') + '! 🖨️', 'success', '👋'), 700);
+        // cloud: pull latest state from Supabase if available, else push local
+        if (state.supabase.enabled && state.supabase.url && state.supabase.anonKey){
+          sbRequest('printos_settings?key=eq.app_state&select=value').then(rows=>{
+            if (rows && rows.length && rows[0].value && rows[0].value.products){
+              state = rows[0].value;
+              state.shop = Object.assign({ name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626' }, state.shop);
+              state.supabase = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SUPABASE)), state.supabase||{});
+              localStorage.setItem(LS_KEY, JSON.stringify(state));
+              applyBranding(); render();
+              toast('☁️ Synced with Supabase cloud', 'info', '☁️');
+            } else pushToSupabase(true);
+          }).catch(()=>{ /* offline — local mode continues */ });
+        }
       }, 350);
     }
   }, 110);

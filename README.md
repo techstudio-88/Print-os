@@ -1,6 +1,8 @@
-# 🖨️ Print OS — Printing Studio Management Software
+# 🖨️ TRUE VENDO · Print OS — Printing Studio Management Software
 
-A complete, fully-animated printing shop management system with a **multipage dashboard**, **sidebar + taskbar**, and a **password-protected Admin Panel**.
+**Theme:** Red & White · **Logo:** TRUE VENDO (changeable from Admin Panel) · **Cloud:** Supabase
+
+A complete, fully-animated printing shop management system with a **multipage dashboard**, **sidebar + taskbar**, and a **password-protected Admin Panel**. Data auto-syncs to **Supabase** (same project as the hotel app — separate `printos_*` tables, hotel data untouched).
 
 ## ✨ Features
 
@@ -11,12 +13,11 @@ A complete, fully-animated printing shop management system with a **multipage da
 - **Print Queue** — live job queue with animated printer + paper-out animation, start jobs, printing simulation engine
 - **Customers** — customer cards, search, add/delete
 - **Inventory** — stock levels, low-stock warnings, +/- adjust, restock
-- **Billing** — GST invoices with print-ready layout (Print button)
+- **Billing** — GST invoices with TRUE VENDO logo, print-ready layout
 - **Reports** — weekly bar chart, revenue trend, top products, CSV export
-- **Settings** — shop profile, theme, preferences, data reset
+- **Settings** — shop profile, tagline, theme, preferences, data reset
 
-### 🛡️ Admin Panel (`#/admin`)
-- **Password:** `codvex.dev`
+### 🛡️ Admin Panel (`#/admin` — password: `codvex.dev`)
 - Admin Dashboard with quick controls
 - All Orders (admin view + export)
 - Pricing / Rate Card — edit prices live, add new products
@@ -24,16 +25,24 @@ A complete, fully-animated printing shop management system with a **multipage da
 - Staff & Users — roles (Admin/Staff/Designer), activate/pause
 - Inventory Control — bulk adjust (+10/−10), delete
 - Activity Logs — full audit trail
-- System Settings — shop identity, security toggles
+- **System Settings:**
+  - 🎨 **Branding** — upload your own **logo**, change **shop name**, **tagline**, and **theme color** (poora app usi color me badal jayega) + 8 preset colors
+  - ☁️ **Supabase** — URL + anon key config, Test Connection, Push/Pull cloud sync, auto-sync toggle
 
 ### 🎨 UI & Animation
-- CMYK-inspired premium dark theme (+ light mode toggle)
+- **Red & White** premium theme (client requirement) + dark mode toggle
+- TRUE VENDO logo in sidebar, splash screen, favicon & invoices
 - Animated splash/boot loader, floating gradient blobs, grid overlay
 - Every card, button, nav item & page is animated (stagger fade-up, hover lifts, shimmer, stripes)
 - Collapsible sidebar, sticky taskbar with live clock, global search (`/` shortcut), notifications
 - Toast notifications, modals, confetti celebrations
 - Fully responsive (mobile sidebar drawer)
-- Data persists in `localStorage` — no backend needed
+
+## ☁️ Supabase Setup (already connected!)
+- Project: **Arena hotel** (`ypqzwkbiwnhefqqtqgog`) — same project, **alag `printos_*` tables**, hotel `arena_*` tables bilkul safe
+- Tables: `printos_settings, printos_orders, printos_customers, printos_products, printos_printers, printos_inventory, printos_staff, printos_logs`
+- App boot par cloud se latest data pull karta hai; har change auto-sync hota hai (Admin → System Settings → Supabase)
+- Schema file: [`supabase/schema.sql`](supabase/schema.sql) — fresh project me run karne ke liye
 
 ## 🚀 Run Locally
 ```bash
@@ -45,13 +54,17 @@ Or serve with any static server (VS Code Live Server, `npx serve`, etc.).
 ## 🔐 Admin Access
 1. Click **Admin Panel** in the sidebar (or go to `#/admin`)
 2. Enter password: **`codvex.dev`**
-3. Full admin console unlocks — use **Lock Panel** to sign out
+3. Full admin console unlocks — **Lock Panel** to sign out
 
 ## 📁 Project Structure
 ```
-index.html      — app shell (sidebar, taskbar, splash)
-css/style.css   — complete animated design system
-js/app.js       — SPA router, pages, charts, state management
+index.html          — app shell (sidebar, taskbar, splash)
+css/style.css       — complete animated design system (Red & White)
+js/app.js           — SPA router, pages, charts, branding, Supabase sync
+assets/logo.png     — TRUE VENDO logo (circular, transparent)
+assets/favicon.png  — favicon
+supabase/schema.sql — database schema
+admin/index.html    — /admin redirect
 ```
 
-Built with vanilla HTML/CSS/JS — zero dependencies, works offline.
+Built with vanilla HTML/CSS/JS — zero dependencies, works offline (cloud sync optional).
