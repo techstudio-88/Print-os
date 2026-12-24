@@ -7,7 +7,7 @@
 <meta name="description" content="TRUE VENDO Print OS — Complete printing shop management: orders, print queue, billing, inventory & admin."/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=9"/>
+<link rel="stylesheet" href="css/style.css?v=10"/>
 <link rel="icon" id="faviconLink" href="assets/favicon.png"/>
 </head>
 <body>
@@ -116,6 +116,31 @@
 <button class="fab" id="fabNew" aria-label="New Order" onclick="location.hash='#/new-order'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <!-- Subscription block screen -->
+<div id="gateScreen" class="block-screen hidden" style="z-index:400">
+  <div class="block-card pay-card gate-card">
+    <div class="block-logo"><img id="gateLogo" src="assets/logo.png" alt="Logo"/></div>
+    <div id="gateStep1">
+      <h2>Activation code daalein</h2>
+      <p>Developer ne aapko 11-digit code diya hai. Code daalne ke baad hi app khulega.</p>
+      <div class="pay-code">
+        <label for="gateCode">Activation code (11 digit)</label>
+        <input id="gateCode" inputmode="numeric" maxlength="11" placeholder="•••••••••••" autocomplete="off" onkeydown="if(event.key==='Enter')gateCheck()"/>
+        <button class="btn btn-primary btn-lg" id="gateBtn" onclick="gateCheck()">Verify code</button>
+        <div id="gateErr" class="pay-err"></div>
+      </div>
+    </div>
+    <div id="gateStep2" class="hidden">
+      <h2>Aapka account mil gaya</h2>
+      <div class="pay-box gate-who">
+        <div>Owner: <b id="gateOwner">—</b></div>
+        <div>Shop: <b id="gateShop">—</b></div>
+        <div>Plan: <b id="gatePlan">—</b></div>
+      </div>
+      <button class="btn btn-primary btn-lg" onclick="gateContinue()">Continue to app</button>
+    </div>
+    <button class="gate-bypass" onclick="gateBypass()">Continue with passcode</button>
+  </div>
+</div>
 <div id="lockScreen" class="block-screen hidden">
   <div class="block-card pay-card lock-card">
     <div class="block-logo"><img id="lockLogo" src="assets/logo.png" alt="Logo"/></div>
@@ -153,6 +178,6 @@
 <div id="confettiRoot" class="confetti-root"></div>
 
 <script src="js/qrcode.min.js"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

@@ -201,7 +201,7 @@ function updateBlockScreen(){
     $('#app').style.display = 'none';
   } else {
     bs.classList.add('hidden');
-    $('#app').style.display = '';
+    $('#app').style.display = gateNeeded() ? 'none' : '';
   }
 }
 /* Look up an activation code via /api/license (server checks the shared license table) */
@@ -1076,12 +1076,62 @@ function saveAppPin(){
   state.shop.pin = v; save(); toast('PIN save ho gaya 🔐'); render();
 }
 function clearAppPin(){ state.shop.pin = ''; save(); toast('PIN hata diya', 'info'); render(); }
+/* ---- Activation gate: app opens only after a valid 11-digit code (owner name comes from admin) ----
+   TEST BYPASS: GATE_TEST_BYPASS + the 'Continue with passcode' button. Remove both before go-live. */
+const GATE_TEST_BYPASS = true;
+let _gateRow = null, _gateCode = null;
+function gateNeeded(){
+  const route = currentRoute();
+  if (route.startsWith('admin') || route.startsWith('track')) return false;
+  if (state.subscription.code) return false;
+  if (GATE_TEST_BYPASS && localStorage.getItem('printos_gate_bypass') === '1') return false;
+  return true;
+}
+function updateGate(){
+  const g = $('#gateScreen'); if (!g) return;
+  const need = gateNeeded();
+  g.classList.toggle('hidden', !need);
+  if (need){ $('#app').style.display = 'none'; $('#gateLogo').src = state.shop.logo || 'assets/logo.png'; }
+}
+async function gateCheck(){
+  const inp = $('#gateCode'), err = $('#gateErr'), btn = $('#gateBtn');
+  const code = (inp.value || '').replace(/\s/g, '');
+  if (!/^\d{11}$/.test(code)){ err.textContent = '11-digit code daalein (sirf numbers)'; return; }
+  btn.disabled = true; err.textContent = '';
+  try {
+    const r = await fetchLicense(code);
+    if (r.ok){
+      _gateCode = code; _gateRow = r.row;
+      $('#gateOwner').textContent = r.row.owner || '—';
+      $('#gateShop').textContent = r.row.shop_name || '—';
+      $('#gatePlan').textContent = (state.subscription.plans[r.row.plan] || {}).name || r.row.plan;
+      $('#gateStep1').classList.add('hidden'); $('#gateStep2').classList.remove('hidden');
+    } else err.textContent = (LIC_REASON[r.reason] || 'Code valid nahi hai') + '. Developer se sahi code lein.';
+  } catch(e){ err.textContent = 'Server se connect nahi ho paya — internet check karke dobara try karein.'; }
+  finally { btn.disabled = false; }
+}
+function gateContinue(){
+  if (!_gateRow || !_gateCode) return;
+  // owner name / shop name are the ones the admin entered — not editable by the owner
+  if (_gateRow.owner) state.shop.owner = _gateRow.owner;
+  if (_gateRow.shop_name) state.shop.name = _gateRow.shop_name;
+  applyLicense(_gateCode, _gateRow);
+  sessionStorage.setItem('printos_owner_in', '1'); sessionStorage.removeItem('printos_owner_out');
+  $('#gateCode').value = ''; $('#gateStep2').classList.add('hidden'); $('#gateStep1').classList.remove('hidden');
+  updateGate(); updateLockScreen();
+  toast('Welcome, ' + (state.shop.owner || 'Owner') + '! 🎉', 'success', '🎉');
+}
+function gateBypass(){ // TEST ONLY
+  localStorage.setItem('printos_gate_bypass', '1'); updateGate(); render();
+}
+window.gateCheck = gateCheck; window.gateContinue = gateContinue; window.gateBypass = gateBypass;
+
 /* Owner session: signed-in flag lives in sessionStorage (per tab) */
 function ownerSignedIn(){ return sessionStorage.getItem('printos_owner_in') === '1'; }
 function updateLockScreen(){
   const ls = $('#lockScreen'); if (!ls) return;
   const route = currentRoute();
-  const need = !route.startsWith('admin') && !route.startsWith('track') && state.subscription.status !== 'blocked' && !ownerSignedIn();
+  const need = !route.startsWith('admin') && !route.startsWith('track') && state.subscription.status !== 'blocked' && !ownerSignedIn() && !gateNeeded();
   ls.classList.toggle('hidden', !need);
   if (!need) return;
   const hasPin = !!state.shop.pin;
@@ -1910,6 +1960,7 @@ function render(){
   renderSidebar();
   const fab = $('#fabNew'); if (fab) fab.style.display = (route.startsWith('admin') || isTrack) ? 'none' : '';
   checkSubscription();
+  updateGate();
   updateLockScreen();
   paintProfile();
   if (key==='admin') paintAdminHealth();
@@ -2052,6 +2103,7 @@ function init(){
         // owner session: no PIN -> auto sign-in (unless logged out in this tab); PIN -> lock screen
         if (!state.shop.pin && sessionStorage.getItem('printos_owner_out') !== '1') sessionStorage.setItem('printos_owner_in', '1');
         syncPlans();
+        updateGate();
         updateLockScreen();
       }, 350);
     }

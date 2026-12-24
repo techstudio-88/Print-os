@@ -685,3 +685,11 @@ tbody tr:last-child td{border-bottom:none}
 /* Admin console: hide shop-only chrome */
 body.admin-mode .bell-wrap,body.admin-mode .taskbar-new,body.admin-mode .taskbar-center,body.admin-mode #fabNew{display:none!important}
 @media(max-width:900px){.taskbar-right{gap:8px}}
+
+/* ===== Activation gate ===== */
+.gate-card{text-align:center}
+.gate-card h2{margin-bottom:6px}
+.gate-card p{font-size:13.5px;color:var(--muted);margin-bottom:14px}
+.gate-who{text-align:left;display:grid;gap:8px;margin:12px 0 16px;font-size:14px;color:var(--muted)}
+.gate-who b{color:var(--text)}
+.gate-bypass{margin-top:16px;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
