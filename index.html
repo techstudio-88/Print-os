@@ -61,7 +61,7 @@
     </div>
 
     <div class="side-footer">
-      <a href="#/admin" class="admin-link" id="adminLink"><span class="lock-ico ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span class="admin-link-text">Admin Panel</span><span class="admin-link-arrow">→</span></a>
+      <div class="sub-badge" id="subBadge" style="display:none"></div>
       <div class="side-user">
         <div class="avatar" id="sideAvatar">A</div>
         <div class="side-user-info"><div class="side-user-name" id="sideUserName">Admin</div><div class="side-user-role" id="sideUserRole">Shop Owner</div></div>
@@ -113,6 +113,19 @@
 
 <!-- Floating action button (mobile) -->
 <button class="fab" id="fabNew" aria-label="New Order" onclick="location.hash='#/new-order'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+
+<!-- Subscription block screen -->
+<div id="blockScreen" class="block-screen hidden">
+  <div class="block-card">
+    <div class="block-logo"><img id="blockLogo" src="assets/logo.png" alt="Logo"/></div>
+    <div class="block-lock"><span class="ico"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></div>
+    <h2 id="blockTitle">Subscription Blocked</h2>
+    <p id="blockMsg">Your trial period has ended. Please contact the administrator to activate your plan.</p>
+    <div class="block-plan" id="blockPlan"></div>
+    <button class="btn btn-primary btn-lg" onclick="location.hash='#/admin'">🔐 Admin Login</button>
+    <p class="block-hint">Admin can reactivate from the Admin Panel</p>
+  </div>
+</div>
 
 <!-- Modal root -->
 <div id="modalRoot"></div>

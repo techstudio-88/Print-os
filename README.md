@@ -19,6 +19,7 @@ A complete, fully-animated printing shop management system with a **multipage da
 
 ### 🛡️ Admin Panel (`#/admin` — password: `codvex.dev`)
 - Admin Dashboard with quick controls
+- **Subscription & Plans** — 2 plans (Starter/Pro) with editable pricing, **3-day trial activation**, custom duration, manual block; trial/expiry khatam hone pe app **auto-block** ho jata hai (block screen + admin login se reactivate)
 - All Orders (admin view + export)
 - Pricing / Rate Card — edit prices live, add new products
 - Printer Management — online/offline toggle, CMYK ink refill, add printer
@@ -51,10 +52,11 @@ python3 -m http.server 8000
 ```
 Or serve with any static server (VS Code Live Server, `npx serve`, etc.).
 
-## 🔐 Admin Access
-1. Click **Admin Panel** in the sidebar (or go to `#/admin`)
+## 🔐 Admin Access (Owner Only — sidebar me hidden hai)
+1. Direct URL pe jao: `#/admin` (app sidebar me Admin link nahi dikhta)
 2. Enter password: **`codvex.dev`**
 3. Full admin console unlocks — **Lock Panel** to sign out
+4. Admin se jo bhi change karo (logo, pricing, plans, settings) — Supabase sync se **sabke panels** me reflect hota hai
 
 ## 📁 Project Structure
 ```

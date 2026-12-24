@@ -77,6 +77,9 @@ const DEFAULT_SUPABASE = { url:'https://ypqzwkbiwnhefqqtqgog.supabase.co', anonK
 const SEED = () => ({
   shop: { name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626', owner:'Admin', phone:'+91 98765 43210', address:'Main Market, Moradabad, UP', gst:'09ABCDE1234F1Z5', goal:10000 },
   supabase: JSON.parse(JSON.stringify(DEFAULT_SUPABASE)),
+  subscription: { plan:'pro', status:'active', trialDays:3, trialEndsAt:null, expiresAt:null, activatedAt:null, blockReason:null,
+    plans:{ starter:{name:'Starter', price:999, period:'month', features:['Unlimited orders','Print queue management','Billing & GST invoices','Customer management']},
+            pro:{name:'Pro', price:1999, period:'month', features:['Sab Starter features','Inventory control','Reports & analytics','Custom branding (logo/color)','Priority support']} } },
   products: JSON.parse(JSON.stringify(SEED_PRODUCTS)),
   customers: [
     {id:'c1', name:'Rahul Sharma', phone:'9876543210', email:'rahul@gmail.com', orders:12, spent:8450, last:'Today'},
@@ -146,6 +149,7 @@ if (!state.products) state = SEED();
 state.shop = Object.assign({ name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626' }, state.shop);
 if (state.shop.name === 'Print OS Studio') state.shop.name = 'TRUE VENDO';
 state.supabase = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SUPABASE)), state.supabase||{});
+if (!state.subscription || !state.subscription.plans) state.subscription = SEED().subscription;
 let _sbTimer = null;
 function save(){
   localStorage.setItem(LS_KEY, JSON.stringify(state));
@@ -155,6 +159,34 @@ function save(){
   }
 }
 function log(ico, text){ state.logs.unshift({ico, text, time:'Just now'}); state.logs = state.logs.slice(0,30); save(); }
+
+/* ---------------- Subscription engine (plans + trial + auto-block) ---------------- */
+function checkSubscription(){
+  const s = state.subscription, now = Date.now();
+  if (s.status==='trial' && s.trialEndsAt && now > s.trialEndsAt){ s.status='blocked'; s.blockReason='trial'; log('🔒','Trial ended — app auto-blocked'); save(); }
+  if (s.status==='active' && s.expiresAt && now > s.expiresAt){ s.status='blocked'; s.blockReason='expired'; log('🔒','Subscription expired — app auto-blocked'); save(); }
+  updateBlockScreen();
+}
+function updateBlockScreen(){
+  const bs = $('#blockScreen'); if (!bs) return;
+  const route = currentRoute();
+  const blocked = state.subscription.status==='blocked';
+  if (blocked && !route.startsWith('admin')){
+    $('#blockLogo').src = state.shop.logo || 'assets/logo.png';
+    $('#blockTitle').textContent = state.subscription.blockReason==='trial' ? 'Trial Ended' : 'Subscription Blocked';
+    $('#blockMsg').textContent = state.subscription.blockReason==='trial'
+      ? 'Your free trial period has ended. Please contact the administrator to activate a plan and continue using the app.'
+      : 'Your subscription has expired or been blocked by the administrator. Please contact support to reactivate.';
+    const plan = state.subscription.plans && state.subscription.plans[state.subscription.plan];
+    $('#blockPlan').textContent = plan ? `${plan.name} Plan · ${money(plan.price)}/${plan.period}` : '';
+    bs.classList.remove('hidden');
+    $('#app').style.display = 'none';
+  } else {
+    bs.classList.add('hidden');
+    $('#app').style.display = '';
+  }
+}
+window.checkSubscription = checkSubscription;
 
 /* ---------------- Branding (logo, name, tagline, theme color) ---------------- */
 function applyBranding(){
@@ -343,6 +375,7 @@ const ADMIN_NAV = [
   {id:'admin-inventory', ico:'box', label:'Inventory Control', hash:'#/admin/inventory'},
   {id:'admin-logs', ico:'list', label:'Activity Logs', hash:'#/admin/logs'},
   {id:'admin-settings', ico:'settings', label:'System Settings', hash:'#/admin/settings'},
+  {id:'admin-subscription', ico:'card', label:'Subscription & Plans', hash:'#/admin/subscription'},
 ];
 function currentRoute(){
   const h = location.hash.replace('#','') || '/dashboard';
@@ -361,7 +394,13 @@ function renderSidebar(){
     </a>`).join('') + (inAdmin?`<a href="#/dashboard" class="nav-item" style="animation:fadeUp .4s .3s both"><span class="nav-ico">${icon('logout')}</span><span class="nav-label">Back to App</span></a>`:'');
   $('#sideSectionLabel').textContent = inAdmin ? 'ADMIN PANEL' : 'MAIN MENU';
   $('#brandSub').textContent = inAdmin ? 'Admin Console' : (state.shop.tagline || 'Your Trusted Local Vendor');
-  $('#adminLink').style.display = inAdmin ? 'none' : 'flex';
+  const _sb = $('#subBadge');
+  if (_sb){
+    const _s = state.subscription;
+    if (_s.status==='blocked'){ _sb.style.display='flex'; _sb.className='sub-badge blocked'; _sb.innerHTML = icon('lock')+' Blocked — contact admin'; }
+    else if (_s.status==='trial'){ const _d = _s.trialEndsAt ? Math.max(0, Math.ceil((_s.trialEndsAt-Date.now())/86400000)) : 0; _sb.style.display='flex'; _sb.className='sub-badge trial'; _sb.innerHTML = icon('clock')+` Trial · ${_d} day${_d===1?'':'s'} left`; }
+    else { const _p = _s.plans && _s.plans[_s.plan]; _sb.style.display='flex'; _sb.className='sub-badge'; _sb.innerHTML = icon('check')+` ${_p?_p.name:'Active'} Plan`; }
+  }
   const rev = todayRevenue(), goal = state.shop.goal||10000;
   $('#goalNow').textContent = money(rev); $('#goalTarget').textContent = money(goal);
   const pct = Math.min(100, Math.round(rev/goal*100));
@@ -381,6 +420,7 @@ const PAGE_TITLES = {
   'admin-pricing':['Pricing / Rate Card','Admin / Pricing'], 'admin-printers':['Printers','Admin / Printers'],
   'admin-staff':['Staff & Users','Admin / Staff'], 'admin-inventory':['Inventory Control','Admin / Inventory'],
   'admin-logs':['Activity Logs','Admin / Logs'], 'admin-settings':['System Settings','Admin / Settings'],
+  'admin-subscription':['Subscription & Plans','Admin / Subscription'],
 };
 
 /* ============================================================
@@ -438,7 +478,7 @@ function pageDashboard(){
       <div class="card-title">${icon('flame')} Live Print Queue</div><div class="card-sub">${printing.length} job(s) printing right now</div>
       <div class="queue-list" style="margin-top:14px">
         ${active.slice(0,4).map((o,i)=>`
-        <div class="queue-item ${o.status==='Printing'?'printing':''}" style="animation-delay:${i*0.08}s">
+        <div class="queue-item ${o.status==='Printing'?'printing':''}" style="animation-delay:${i*0.08}s" onclick="openJobDetails('${o.id}')" title="Tap for job details">
           <div class="queue-pos">${i+1}</div>
           <div class="queue-main"><div class="queue-title">${o.ico} ${esc(o.product)} <span class="mono" style="color:var(--muted)">${o.id}</span></div>
           <div class="queue-sub">${esc(o.customer)} · Qty ${o.qty} · Due ${esc(o.due)}</div>
@@ -617,10 +657,10 @@ function pageQueue(){
     <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#DC2626,#991B1B);--sc2:#DC2626"><div class="stat-top"><div class="stat-ico">${icon('printer')}</div></div><div class="stat-val" data-count="${state.orders.filter(o=>o.status==='Printing').length}">0</div><div class="stat-label">Printing Now</div></div>
   </div>
   <div class="card reveal" style="--d:4">
-    <div class="card-title">${icon('layers')} Job Queue</div><div class="card-sub">Jobs auto-advance when printing completes</div>
+    <div class="card-title">${icon('layers')} Job Queue</div><div class="card-sub">Jobs auto-advance when printing completes · <span class="queue-hint">Tap any card for details</span></div>
     <div class="queue-list" style="margin-top:16px" id="queueList">
     ${q.length?q.map((o,i)=>`
-      <div class="queue-item ${o.status==='Printing'?'printing':''}" data-qid="${o.id}" style="animation-delay:${i*0.07}s">
+      <div class="queue-item ${o.status==='Printing'?'printing':''}" data-qid="${o.id}" style="animation-delay:${i*0.07}s" onclick="openJobDetails('${o.id}')" title="Tap for job details">
         <div class="queue-pos">${i+1}</div>
         <div class="queue-main">
           <div class="queue-title">${o.ico} ${esc(o.product)} <span class="mono" style="color:var(--muted)">${o.id}</span></div>
@@ -631,14 +671,42 @@ function pageQueue(){
           <div class="printer-anim">${o.status==='Printing'?icon('printer'):icon('pause')}<div class="paper-out"></div></div>
           <div style="margin-top:8px">${statusPill(o.status)}</div>
           <div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end">
-            ${o.status!=='Printing'?`<button class="mini-btn" onclick="startJob('${o.id}')">${icon('play')} Start</button>`:''}
-            <button class="mini-btn" onclick="viewInvoice('${o.id}')">${icon('receipt')}</button>
+            ${o.status!=='Printing'?`<button class="mini-btn" onclick="event.stopPropagation();startJob('${o.id}')">${icon('play')} Start</button>`:''}
+            <button class="mini-btn" onclick="event.stopPropagation();viewInvoice('${o.id}')">${icon('receipt')}</button>
           </div>
         </div>
       </div>`).join(''):'<div class="empty"><span class="e-ico">🎉</span><h3>Queue is empty!</h3><p>Place a new order to start printing.</p></div>'}
     </div>
   </div>`;
 }
+function openJobDetails(id){
+  const o = orderById(id); if(!o) return;
+  openModal(`${modalHead(icon('printer')+' Job Details')}
+    <div class="job-head"><span class="j-ico">${o.ico}</span><div><div class="j-name">${esc(o.product)}</div><div class="j-id">${o.id} · ${o.date}</div></div><div style="margin-left:auto">${statusPill(o.status)}</div></div>
+    <div class="bill-box">
+      <div class="bill-row"><span>Customer</span><b style="color:var(--text)">${esc(o.customer)}</b></div>
+      <div class="bill-row"><span>Quantity</span><span>${o.qty}</span></div>
+      <div class="bill-row"><span>Printer</span><span>${esc(o.printer)}</span></div>
+      <div class="bill-row"><span>Due</span><span>${esc(o.due)}</span></div>
+      ${o.file?`<div class="bill-row"><span>Design File</span><span>📎 ${esc(o.file)}</span></div>`:''}
+      <div class="bill-row"><span>Amount</span><span>${money(o.amount)}</span></div>
+    </div>
+    <div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:6px"><span>Print Progress</span><span>${o.progress}%</span></div>${progressBar(o.progress)}</div>
+    <div class="modal-foot">
+      ${['Pending','In Queue'].includes(o.status)?`<button class="btn btn-primary" onclick="startJob('${o.id}');closeModal()">${icon('play')} Start Printing</button>`:''}
+      ${o.status==='Printing'?`<button class="btn btn-green" onclick="finishJob('${o.id}')">${icon('check')} Mark Ready</button>`:''}
+      <button class="btn" onclick="viewInvoice('${o.id}')">${icon('receipt')} Invoice</button>
+      <button class="btn" onclick="closeModal()">Close</button>
+    </div>`);
+}
+function finishJob(id){
+  const o = orderById(id); if(!o) return;
+  o.status='Ready'; o.progress=100;
+  log('✅', `Order ${id} finished printing — Ready for pickup`);
+  save(); closeModal(); render();
+  toast(`${id} ready for pickup! 🎉`);
+}
+window.openJobDetails = openJobDetails; window.finishJob = finishJob;
 function startJob(id){
   const o = orderById(id); if(!o) return;
   o.status='Printing'; o.progress=Math.max(o.progress,10);
@@ -1160,13 +1228,117 @@ function saveSupabaseConfig(){
 window.saveBranding=saveBranding; window.resetLogo=resetLogo; window.saveAdminSettings=saveAdminSettings;
 window.toggleSupabase=toggleSupabase; window.saveSupabaseConfig=saveSupabaseConfig;
 
+function pageAdminSubscription(){
+  if(!adminGuard()) return '';
+  const s = state.subscription;
+  const plan = s.plans[s.plan] || s.plans.pro;
+  const daysLeft = s.status==='trial' && s.trialEndsAt ? Math.max(0, Math.ceil((s.trialEndsAt-Date.now())/86400000))
+    : (s.status==='active' && s.expiresAt ? Math.max(0, Math.ceil((s.expiresAt-Date.now())/86400000)) : null);
+  const fmtDate = ts => ts ? new Date(ts).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '—';
+  const statusPillHtml = s.status==='active' ? '<span class="pill pill-delivered">Active</span>'
+    : s.status==='trial' ? '<span class="pill pill-pending">Trial</span>' : '<span class="pill pill-cancelled">Blocked</span>';
+  const planCard = (key, popular) => {
+    const pl = s.plans[key];
+    return `<div class="card plan-card reveal ${popular?'popular':''}" style="--d:${key==='starter'?2:3}">
+      ${popular?'<span class="plan-pop">POPULAR</span>':''}
+      <div class="card-title">${icon('card')} ${pl.name} Plan</div>
+      <div class="plan-price">${money(pl.price)}<span>/${pl.period}</span></div>
+      <ul class="plan-feats">${pl.features.map(f=>`<li><b>✓</b> ${esc(f)}</li>`).join('')}</ul>
+      <div class="field"><label>Price (₹/${pl.period})</label><input type="number" id="pp-${key}" value="${pl.price}"/></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button class="btn btn-sm btn-primary" onclick="activatePlan('${key}',30)">${icon('check')} Activate · 30 days</button>
+        <button class="btn btn-sm" onclick="activatePlan('${key}',null)">${icon('zap')} Unlimited</button>
+      </div>
+    </div>`;
+  };
+  return `
+  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('card')}</span><div style="flex:1"><h3>Subscription & Plans</h3><p>Client plan, 3-day trial & pricing — sab clients ke liye yahan se control karo. Trial khatam hone pe app apne aap block ho jayega.</p></div></div>
+  <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card stat-card reveal" style="--d:1;--sc:linear-gradient(90deg,#EF4444,#B91C1C);--sc2:#EF4444"><div class="stat-top"><div class="stat-ico">${icon('card')}</div>${statusPillHtml}</div><div class="stat-val" style="font-size:24px">${esc(plan.name)}</div><div class="stat-label">Current Plan · ${money(plan.price)}/${plan.period}</div></div>
+    <div class="card stat-card reveal" style="--d:2;--sc:linear-gradient(90deg,#FB923C,#F97316);--sc2:#FB923C"><div class="stat-top"><div class="stat-ico">${icon('clock')}</div></div><div class="stat-val" style="font-size:24px">${daysLeft===null?'Unlimited':daysLeft+' days'}</div><div class="stat-label">${s.status==='trial'?'Trial ends: '+fmtDate(s.trialEndsAt):(s.expiresAt?'Expires: '+fmtDate(s.expiresAt):'No expiry date')}</div></div>
+    <div class="card stat-card reveal" style="--d:3;--sc:linear-gradient(90deg,#16A34A,#34D399);--sc2:#16A34A"><div class="stat-top"><div class="stat-ico">${icon('users')}</div></div><div class="stat-val" style="font-size:24px">${esc(state.shop.name)}</div><div class="stat-label">${esc(state.shop.owner)} · ${esc(state.shop.phone)}</div></div>
+  </div>
+  <div class="plan-grid" style="margin-bottom:16px">
+    ${planCard('starter', false)}
+    ${planCard('pro', true)}
+  </div>
+  <div class="grid-2eq">
+    <div class="card reveal" style="--d:4">
+      <div class="card-title">${icon('clock')} Trial & Activation Controls</div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+        <button class="btn" onclick="startTrial(3)">${icon('zap')} Activate 3-Day Trial</button>
+        <button class="btn" onclick="extendTrial()">${icon('plus')} Extend Trial (+3 days)</button>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <div class="field" style="flex:1"><label>Custom days</label><input type="number" id="customDays" value="30" min="1"/></div>
+          <button class="btn" onclick="activateCustomDays()">${icon('check')} Activate</button>
+        </div>
+        <button class="btn btn-danger" onclick="blockNow()">${icon('lock')} Block App Now</button>
+        <button class="btn btn-green" onclick="activatePlan(state.subscription.plan,null)">${icon('check')} Activate Unlimited (no block)</button>
+      </div>
+    </div>
+    <div class="card reveal" style="--d:5">
+      <div class="card-title">${icon('save')} Plan Pricing</div>
+      <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Prices sab clients ke panels me dikhenge. Change karke save karo.</p>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="field"><label>Starter Price (₹/month)</label><input type="number" id="ppStarter" value="${s.plans.starter.price}"/></div>
+        <div class="field"><label>Pro Price (₹/month)</label><input type="number" id="ppPro" value="${s.plans.pro.price}"/></div>
+        <button class="btn btn-primary" onclick="savePlanPrices()">${icon('save')} Save Pricing</button>
+      </div>
+      <div style="margin-top:16px;padding:12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;color:var(--muted)">
+        <b style="color:var(--text)">Client Details:</b> ${esc(state.shop.name)} · ${esc(state.shop.owner)} · ${esc(state.shop.phone)}<br>
+        <b style="color:var(--text)">Activated:</b> ${fmtDate(s.activatedAt)} · <b style="color:var(--text)">Status:</b> ${s.status}
+      </div>
+    </div>
+  </div>`;
+}
+function activatePlan(key, days){
+  const s = state.subscription;
+  s.plan = key; s.status='active'; s.activatedAt = Date.now();
+  s.expiresAt = days ? Date.now() + days*86400000 : null;
+  s.trialEndsAt = null; s.blockReason = null;
+  log('💳', `Plan activated: ${s.plans[key].name}${days ? ' ('+days+' days)' : ' (unlimited)'}`);
+  save(); render();
+  toast(`Plan activated: ${s.plans[key].name} 🎉`);
+}
+function startTrial(days){
+  const s = state.subscription;
+  s.status='trial'; s.trialDays = days||3; s.trialEndsAt = Date.now() + (days||3)*86400000; s.blockReason = null;
+  log('⏳', `Trial activated for ${days||3} days`);
+  save(); render();
+  toast(`Trial activated — ${days||3} days ⏳`, 'info', '⏳');
+}
+function extendTrial(){
+  const s = state.subscription;
+  s.trialEndsAt = (s.trialEndsAt || Date.now()) + 3*86400000; s.status='trial'; s.blockReason = null;
+  save(); render();
+  toast('Trial extended +3 days ⏳', 'info', '⏳');
+}
+function blockNow(){
+  const s = state.subscription;
+  s.status='blocked'; s.blockReason='manual';
+  log('🔒', 'Subscription manually blocked by admin');
+  save(); render();
+  toast('App blocked 🔒', 'info', '🔒');
+}
+function savePlanPrices(){
+  const s = state.subscription;
+  s.plans.starter.price = Number($('#ppStarter').value) || 999;
+  s.plans.pro.price = Number($('#ppPro').value) || 1999;
+  log('💳', 'Plan pricing updated');
+  save(); render();
+  toast('Plan pricing saved 💾');
+}
+function activateCustomDays(){ activatePlan(state.subscription.plan, Number($('#customDays').value)||30); }
+window.activatePlan = activatePlan; window.startTrial = startTrial; window.extendTrial = extendTrial;
+window.blockNow = blockNow; window.savePlanPrices = savePlanPrices; window.activateCustomDays = activateCustomDays;
+
 /* ---------------- Router ---------------- */
 const PAGES = {
   'dashboard':pageDashboard, 'new-order':pageNewOrder, 'orders':pageOrders, 'queue':pageQueue,
   'customers':pageCustomers, 'inventory':pageInventory, 'billing':pageBilling, 'reports':pageReports, 'settings':pageSettings,
   'admin':()=> isAdmin()?pageAdminDash():pageAdminLogin(),
   'admin-orders':pageAdminOrders, 'admin-pricing':pageAdminPricing, 'admin-printers':pageAdminPrinters,
-  'admin-staff':pageAdminStaff, 'admin-inventory':pageAdminInventory, 'admin-logs':pageAdminLogs, 'admin-settings':pageAdminSettings,
+  'admin-staff':pageAdminStaff, 'admin-inventory':pageAdminInventory, 'admin-logs':pageAdminLogs, 'admin-settings':pageAdminSettings, 'admin-subscription':pageAdminSubscription,
 };
 function render(){
   const route = currentRoute();
@@ -1179,6 +1351,7 @@ function render(){
   page.innerHTML = fn();
   renderSidebar();
   const fab = $('#fabNew'); if (fab) fab.style.display = route.startsWith('admin') ? 'none' : '';
+  checkSubscription();
   animateCounters();
   bindPageEvents();
   window.scrollTo({top:0, behavior:'smooth'});
@@ -1238,14 +1411,7 @@ function init(){
   applyBranding();
 
   // sidebar
-  const isMobile = ()=> window.matchMedia('(max-width:900px)').matches;
-  const syncCollapseIcon = ()=>{ $('#collapseBtn').textContent = isMobile() ? '✕' : '‹'; };
-  syncCollapseIcon();
-  window.addEventListener('resize', syncCollapseIcon);
-  $('#collapseBtn').addEventListener('click', ()=>{
-    if (isMobile()) closeSidebarMobile();
-    else $('#sidebar').classList.toggle('collapsed');
-  });
+  $('#collapseBtn').addEventListener('click', ()=> $('#sidebar').classList.toggle('collapsed'));
   $('#menuBtn').addEventListener('click', ()=>{ $('#sidebar').classList.add('open'); $('#sideOverlay').classList.add('show'); });
   $('#sideOverlay').addEventListener('click', closeSidebarMobile);
 
@@ -1256,6 +1422,7 @@ function init(){
     $('#clockDate').textContent = d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
   };
   tickClock(); setInterval(tickClock, 1000);
+  setInterval(checkSubscription, 60000);
 
   // bell
   const notifs = [
