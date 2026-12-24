@@ -1364,8 +1364,32 @@ function qrImg(text, size=6){
     return q.createImgTag(size, 8).replace('<img ', '<img class="qr-img" alt="QR code" ');
   }catch(e){ return '<div class="muted">QR unavailable</div>'; }
 }
-function pageTrack(id){
+function trackOrdersList(orders){
+  return `<div class="track-orders">${orders.map(o=>`
+    <a class="track-order" href="#/track/${encodeURIComponent(o.id)}">
+      <span class="j-ico">${o.ico||icon('printer')}</span>
+      <div style="flex:1;min-width:0"><b>${esc(o.product)}</b><span>${o.id} · ${esc(o.due)}</span></div>
+      ${statusPill(o.status)}
+    </a>`).join('')}</div>`;
+}
+function pageTrack(id, phone){
   const shop = state.shop;
+  if (phone){
+    const cust = state.customers.find(c => String(c.phone||'').replace(/\D/g,'').slice(-10) === phone);
+    const mine = cust ? state.orders.filter(o => (o.customer||'').toLowerCase()===cust.name.toLowerCase()) : [];
+    const active = mine.filter(o=>o.status!=='Delivered').length;
+    return `
+    <div class="track-wrap">
+      <div class="track-brand"><img src="${shop.logo||'assets/logo.png'}" alt="logo"/><div><b>${esc(shop.name)}</b><span>${esc(shop.tagline||'')}</span></div></div>
+      <div class="card reveal" style="--d:1">
+        <div class="card-title">${icon('users')} ${cust ? 'Namaste, '+esc(cust.name.split(' ')[0]) : 'Your orders'}</div>
+        <p class="muted" style="font-size:13px;margin:6px 0 4px">${mine.length ? `${mine.length} orders · ${active} abhi active` : 'Is number pe koi order nahi mila.'}</p>
+        ${mine.length ? trackOrdersList(mine) : ''}
+        <div class="track-actions"><a class="btn btn-sm" href="#/track">${icon('search')} Naya order dhoondo</a>
+        ${shop.phone?`<a class="btn btn-sm btn-primary" href="tel:${esc(shop.phone.replace(/\s/g,''))}">${icon('phone')} Shop ko call karo</a>`:''}</div>
+      </div>
+    </div>`;
+  }
   const brand = `<div class="track-brand"><img src="${shop.logo||'assets/logo.png'}" alt="logo"/><div><b>${esc(shop.name)}</b><span>${esc(shop.tagline||'')}</span></div></div>`;
   let order = id ? orderById(decodeURIComponent(id)) : null;
   let msg = '';
@@ -1420,7 +1444,11 @@ function pageTrack(id){
       <p class="muted" style="font-size:12.5px;margin:6px 0 10px">Receipt pe ye QR rakho — scan karke kabhi bhi status dekh sakte ho.</p>
       ${qrImg(trackUrl(order.id), 4)}
     </div>
-    <div class="track-contact reveal" style="--d:4">${icon('home')} ${esc(shop.address||'')}<br>${icon('phone')} ${esc(shop.phone||'')}</div>
+    <div class="track-actions reveal" style="--d:4;justify-content:center">
+      <a class="btn btn-sm" href="#/track">${icon('search')} Naya order dhoondo</a>
+      ${shop.phone?`<a class="btn btn-sm btn-primary" href="tel:${esc(shop.phone.replace(/\s/g,''))}">${icon('phone')} Shop ko call karo</a>`:''}
+    </div>
+    <div class="track-contact reveal" style="--d:5">${icon('home')} ${esc(shop.address||'')}</div>
   </div>`;
 }
 function trackLookup(q){
@@ -1430,6 +1458,7 @@ function trackLookup(q){
   const digits = q.replace(/\D/g,'').slice(-10);
   const cust = digits && state.customers.find(c => String(c.phone||'').replace(/\D/g,'').slice(-10) === digits);
   const found = cust ? [...state.orders].reverse().find(o => o.customer && o.customer.toLowerCase()===cust.name.toLowerCase()) : null;
+  if (cust){ location.hash = '#/track/phone/' + digits; return; }
   if (found){ location.hash = '#/track/' + encodeURIComponent(found.id); return; }
   toast('Order nahi mila — ID ya number check karo', 'error', '⚠️');
 }
@@ -1463,7 +1492,8 @@ function render(){
   const route = currentRoute();
   const isTrack = route.startsWith('track');
   if ($('#app')) $('#app').classList.toggle('public-mode', isTrack);
-  const fn = isTrack ? () => pageTrack(route.split('/')[1]) : (PAGES[route] || pageDashboard);
+  const parts = route.split('/');
+  const fn = isTrack ? () => (parts[1]==='phone' ? pageTrack(null, parts[2]) : pageTrack(parts[1])) : (PAGES[route] || pageDashboard);
   const [title, crumb] = isTrack ? ['Order Tracking','Customer Panel'] : (PAGE_TITLES[route] || ['Dashboard','Home / Dashboard']);
   $('#pageTitle').textContent = title; $('#pageCrumb').textContent = crumb;
   document.title = title + ' · Print OS';
