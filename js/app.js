@@ -1,7 +1,6 @@
 /* ============================================================
    PRINT OS — App Logic (SPA, hash router, localStorage state)
    ============================================================ */
-const ADMIN_PASSWORD = 'codvex.dev';
 const LS_KEY = 'printos_state_v2';
 const $ = (s, el=document) => el.querySelector(s);
 const $$ = (s, el=document) => [...el.querySelectorAll(s)];
@@ -78,10 +77,9 @@ const SEED_PRODUCTS = [
   {id:'p11', name:'Canvas Print', ico:'🎨', price:899, unit:'12×18 in', time:'3 days'},
   {id:'p12', name:'Vinyl Board', ico:'🪧', price:599, unit:'2×3 ft', time:'24 hrs'},
 ];
-const DEFAULT_SUPABASE = { url:'https://ypqzwkbiwnhefqqtqgog.supabase.co', anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlwcXp3a2Jpd25oZWZxcXRxZ29nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5OTcwMzksImV4cCI6MjExMzU3MzAzOX0.mLMiteu1D4DlF1jO7GppCWVm4ZY2ZWP3mJ8k26ROMeg', enabled:true };
 const SEED = () => ({
   shop: { name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626', owner:'Admin', phone:'+91 98765 43210', address:'Main Market, Moradabad, UP', gst:'09ABCDE1234F1Z5', goal:10000 },
-  supabase: JSON.parse(JSON.stringify(DEFAULT_SUPABASE)),
+  cloud: { enabled:true },
   subscription: { plan:'pro', status:'active', trialDays:3, trialEndsAt:null, expiresAt:null, activatedAt:null, blockReason:null, code:null, verifiedAt:null,
     plans:{ starter:{name:'Starter', price:999, period:'month', features:['Unlimited orders','Print queue management','Billing & GST invoices','Customer management']},
             pro:{name:'Pro', price:1999, period:'month', features:['Sab Starter features','Inventory control','Reports & analytics','Custom branding (logo/color)','Priority support']} } },
@@ -153,14 +151,14 @@ if (!state.products) state = SEED();
 // migrate older saves: fill new branding + supabase fields
 state.shop = Object.assign({ name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626' }, state.shop);
 if (state.shop.name === 'Print OS Studio') state.shop.name = 'TRUE VENDO';
-state.supabase = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SUPABASE)), state.supabase||{});
+state.cloud = Object.assign({ enabled:true }, state.cloud||{}); delete state.supabase;
 if (!state.subscription || !state.subscription.plans) state.subscription = SEED().subscription;
 let _sbTimer = null;
 function save(){
   localStorage.setItem(LS_KEY, JSON.stringify(state));
-  if (state.supabase && state.supabase.enabled && state.supabase.url && state.supabase.anonKey){
+  if (state.cloud && state.cloud.enabled){
     clearTimeout(_sbTimer);
-    _sbTimer = setTimeout(()=> pushToSupabase(true), 1500);
+    _sbTimer = setTimeout(()=> pushToCloud(true), 1500);
   }
 }
 function log(ico, text){ state.logs.unshift({ico, text, time:'Just now'}); state.logs = state.logs.slice(0,30); save(); }
@@ -206,14 +204,12 @@ function updateBlockScreen(){
     $('#app').style.display = '';
   }
 }
-/* Look up an activation code in the shared license table (Supabase) */
+/* Look up an activation code via /api/license (server checks the shared license table) */
 async function fetchLicense(code){
-  const rows = await sbRequest('printos_licenses?code=eq.' + encodeURIComponent(code) + '&select=plan,status,expires_at,shop_name,owner&limit=1');
-  if (!rows || !rows.length) return { ok:false, reason:'invalid' };
-  const r = rows[0];
-  if (r.status === 'blocked') return { ok:false, reason:'disabled' };
-  if (r.expires_at && new Date(r.expires_at).getTime() < Date.now()) return { ok:false, reason:'expired', row:r };
-  return { ok:true, row:r };
+  const r = await api('license?code=' + encodeURIComponent(code));
+  if (r.reason === 'server' || r.reason === 'rate') throw new Error(r.error || 'server');
+  if (r.ok) return { ok:true, row:r.row };
+  return { ok:false, reason:r.reason, row:r.row };
 }
 function applyLicense(code, row){
   const s = state.subscription;
@@ -228,7 +224,7 @@ function applyLicense(code, row){
 /* Re-check the stored code: revoked/rotated codes block the app, renewed codes unblock it */
 async function syncLicense(){
   const s = state.subscription;
-  if (!s.code || !state.supabase || !state.supabase.url) return;
+  if (!s.code) return;
   let r;
   try { r = await fetchLicense(s.code); } catch(e){ return; } // offline: keep last known state
   if (r.ok){
@@ -283,57 +279,57 @@ function applyBranding(){
 }
 window.applyBranding = applyBranding;
 
-/* ---------------- Supabase sync (PostgREST via fetch, anon key) ---------------- */
-function sbHeaders(){ return { 'apikey': state.supabase.anonKey, 'Authorization': 'Bearer ' + state.supabase.anonKey, 'Content-Type': 'application/json' }; }
-async function sbRequest(path, opts={}){
-  const res = await fetch(state.supabase.url + '/rest/v1/' + path, { headers: sbHeaders(), ...opts });
-  if (!res.ok) throw new Error('Supabase ' + res.status + ': ' + (await res.text()).slice(0,160));
-  const txt = await res.text();
-  return txt ? JSON.parse(txt) : null;
+
+/* ---------------- Cloud sync (via /api on the same Vercel domain — no DB keys in browser) ---------------- */
+async function api(path, { method='GET', body, admin=false } = {}){
+  const headers = { 'Content-Type':'application/json' };
+  if (admin) headers['x-admin-key'] = sessionStorage.getItem('printos_admin_key') || '';
+  const res = await fetch('api/' + path, { method, headers, cache:'no-store', body: body !== undefined ? JSON.stringify(body) : undefined });
+  let data = null; try { data = await res.json(); } catch(e){}
+  if (!res.ok) { const err = new Error((data && data.error) || ('HTTP ' + res.status)); err.status = res.status; throw err; }
+  return data;
 }
-async function pushToSupabase(silent=false){
-  if (!state.supabase.enabled || !state.supabase.url || !state.supabase.anonKey) return false;
-  try {
-    // 1) full state snapshot (single source of truth for the app)
-    await sbRequest('printos_settings', { method:'POST', headers:{...sbHeaders(), 'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify({ key:'app_state', value: state, updated_at: new Date().toISOString() }) });
-    // 2) structured tables (queryable in Supabase dashboard)
-    const up = async (table, rows) => { if (rows && rows.length) await sbRequest(table, { method:'POST', headers:{...sbHeaders(), 'Prefer':'resolution=merge-duplicates'}, body: JSON.stringify(rows) }); };
-    await up('printos_orders', state.orders.map(o=>({ id:o.id, customer:o.customer, product:o.product, ico:o.ico, qty:o.qty, amount:o.amount, status:o.status, progress:o.progress, date:o.date, due:o.due, printer:o.printer, file:o.file||null })));
-    await up('printos_customers', state.customers.map(c=>({ id:c.id, name:c.name, phone:c.phone, email:c.email, orders:c.orders, spent:c.spent, last:c.last })));
-    await up('printos_products', state.products.map(p=>({ id:p.id, name:p.name, ico:p.ico, price:p.price, unit:p.unit, time:p.time })));
-    await up('printos_printers', state.printers.map(p=>({ id:p.id, name:p.name, type:p.type, status:p.status, ink:p.ink, jobs:p.jobs })));
-    await up('printos_inventory', state.inventory.map(i=>({ id:i.id, name:i.name, ico:i.ico, stock:i.stock, unit:i.unit, min:i.min, price:i.price })));
-    await up('printos_staff', state.staff.map(s=>({ id:s.id, name:s.name, role:s.role, phone:s.phone, status:s.status, joined:s.joined })));
-    // logs: replace snapshot
-    await sbRequest('printos_logs?1=1', { method:'DELETE', headers: sbHeaders() });
-    if (state.logs.length) await sbRequest('printos_logs', { method:'POST', headers: sbHeaders(), body: JSON.stringify(state.logs.map(l=>({ ico:l.ico, text:l.text, time:l.time }))) });
-    if (!silent) toast('☁️ Synced to Supabase', 'success', '☁️');
-    return true;
-  } catch(e){ if (!silent) toast('☁️ Supabase sync failed: ' + e.message, 'error', '⚠️'); return false; }
+/* Each install gets its own random shop id -> its data is stored in its own row. */
+function shopId(){
+  let id = localStorage.getItem('printos_shop_id');
+  if (!id){
+    const raw = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+    id = raw.replace(/[^A-Za-z0-9-]/g,'').slice(0,64);
+    localStorage.setItem('printos_shop_id', id);
+  }
+  return id;
 }
-async function pullFromSupabase(){
-  if (!state.supabase.enabled || !state.supabase.url || !state.supabase.anonKey){ toast('Supabase not configured', 'error', '⚠️'); return; }
+async function pushToCloud(silent=false){
+  if (!state.cloud || !state.cloud.enabled) return false;
+  try { await api('state', { method:'PUT', body:{ shopId:shopId(), state } }); if (!silent) toast('☁️ Synced to cloud', 'success', '☁️'); return true; }
+  catch(e){ if (!silent) toast('☁️ Sync failed: ' + e.message, 'error', '⚠️'); return false; }
+}
+async function pullFromCloud(silent=false){
   try {
-    const rows = await sbRequest('printos_settings?key=eq.app_state&select=value,updated_at');
-    if (rows && rows.length && rows[0].value && rows[0].value.products){
-      state = rows[0].value;
-      state.shop = Object.assign({ name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626' }, state.shop);
-      state.supabase = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SUPABASE)), state.supabase||{});
+    const r = await api('state?shop=' + encodeURIComponent(shopId()));
+    if (r && r.state && r.state.products){
+      const cloud = r.state;
+      cloud.cloud = Object.assign({ enabled:true }, cloud.cloud||{});
+      state = cloud;
       localStorage.setItem(LS_KEY, JSON.stringify(state));
       applyBranding(); render();
-      toast('☁️ Data pulled from Supabase', 'success', '☁️');
-    } else toast('No cloud data found yet — local data pushed instead', 'info', '☁️'), await pushToSupabase(true);
-  } catch(e){ toast('☁️ Pull failed: ' + e.message, 'error', '⚠️'); }
+      if (!silent) toast('☁️ Data pulled from cloud', 'success', '☁️');
+      return true;
+    }
+    if (!silent) toast('No cloud data yet — local data pushed', 'info', '☁️');
+    await pushToCloud(true); return false;
+  } catch(e){ if (!silent) toast('☁️ Pull failed: ' + e.message, 'error', '⚠️'); return false; }
 }
-async function testSupabase(){
+async function testCloud(){
   const el = $('#sbStatus'); if (el) el.textContent = '⏳ Testing connection…';
   try {
-    await sbRequest('printos_settings?select=key&limit=1');
-    if (el) el.textContent = '✅ Connected to ' + state.supabase.url;
-    toast('Supabase connected! ✅', 'success', '☁️');
+    const h = await api('health');
+    if (!h.supabaseConfigured){ if (el) el.textContent = '❌ Vercel me SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY set nahi hai'; toast('Server env missing', 'error', '⚠️'); return; }
+    if (el) el.textContent = '✅ Cloud connected · Shop ID ' + shopId().slice(0,8) + '…';
+    toast('Cloud connected! ✅', 'success', '☁️');
   } catch(e){ if (el) el.textContent = '❌ ' + e.message; toast('Connection failed', 'error', '⚠️'); }
 }
-window.pushToSupabase = pushToSupabase; window.pullFromSupabase = pullFromSupabase; window.testSupabase = testSupabase;
+window.pushToCloud = pushToCloud; window.pullFromCloud = pullFromCloud; window.testCloud = testCloud;
 const isAdmin = () => sessionStorage.getItem('printos_admin') === '1';
 const orderById = id => state.orders.find(o=>o.id===id);
 const todayRevenue = () => state.orders.filter(o=>o.date===todayStr() && o.status!=='Cancelled').reduce((a,o)=>a+o.amount,0);
@@ -1044,7 +1040,7 @@ function saveSettings(){
 }
 function resetDemoData(){
   if(!confirm('Demo data hata kar fresh start karein? Orders, customers, products, printers, inventory, staff aur logs reset ho jayenge. Plan aur code nahi hatega.')) return;
-  const keep = { shop: state.shop, subscription: state.subscription, supabase: state.supabase };
+  const keep = { shop: state.shop, subscription: state.subscription, cloud: state.cloud };
   state = SEED();
   Object.assign(state, keep);
   state.logs = [{ ico:'🔄', text:'Demo data reset — fresh start', time:'Just now' }];
@@ -1075,15 +1071,17 @@ function pageAdminLogin(){
 }
 function tryAdminLogin(){
   const v = $('#adminPass').value;
-  if(v === ADMIN_PASSWORD){
+  sessionStorage.setItem('printos_admin_key', v);
+  api('admin', { admin:true }).then(()=>{
     sessionStorage.setItem('printos_admin','1');
     log('🔐','Admin panel unlocked successfully');
     confetti(); toast('Welcome, Admin! 🛡️');
     location.hash = '#/admin';
-  } else {
+  }).catch(e=>{
+    sessionStorage.removeItem('printos_admin_key');
     const c = $('#loginCard'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
-    toast('Wrong password! Try again.', 'error', '🚫');
-  }
+    toast(e.status===401 ? 'Wrong password! Try again.' : 'Server error: '+e.message, 'error', '🚫');
+  });
 }
 window.tryAdminLogin=tryAdminLogin;
 
@@ -1123,7 +1121,7 @@ function pageAdminDash(){
     </div>
   </div>`;
 }
-function adminLogout(){ sessionStorage.removeItem('printos_admin'); toast('Admin panel locked 🔒','info','🔒'); location.hash='#/admin'; }
+function adminLogout(){ sessionStorage.removeItem('printos_admin'); sessionStorage.removeItem('printos_admin_key'); toast('Admin panel locked 🔒','info','🔒'); location.hash='#/admin'; }
 window.adminLogout=adminLogout;
 
 function pageAdminOrders(){
@@ -1253,7 +1251,7 @@ window.clearLogs=clearLogs;
 
 function pageAdminSettings(){
   if(!adminGuard()) return '';
-  const s = state.shop, sb = state.supabase;
+  const s = state.shop, sb = state.cloud;
   const presets = ['#DC2626','#2563EB','#16A34A','#7C3AED','#EA580C','#DB2777','#0891B2','#111827'];
   return `
   <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('settings')}</span><div style="flex:1"><h3>System Settings</h3><p>Branding, shop identity, Supabase cloud & security — sab kuch yahan se change karo</p></div></div>
@@ -1293,19 +1291,15 @@ function pageAdminSettings(){
       </div>
     </div>
     <div>
-      <div class="card reveal" style="--d:3;margin-bottom:16px"><div class="card-title">${icon('cloud')} Supabase Cloud Database</div>
-        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Data automatically cloud me sync hota hai. Tables: <span class="mono">printos_orders, printos_customers, printos_products…</span> (existing hotel project ke saath, alag tables).</p>
-        <div class="toggle-row"><div><b>Cloud Sync</b><div style="font-size:12px;color:var(--muted)">Auto-sync on every change</div></div><div class="switch ${sb.enabled?'on':''}" id="sbToggle" onclick="toggleSupabase(this)"></div></div>
-        <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
-          <div class="field"><label>Project URL</label><input id="sbUrl" value="${esc(sb.url||'')}" placeholder="https://xxxx.supabase.co"/></div>
-          <div class="field"><label>Anon (Publishable) Key</label><input id="sbKey" value="${esc(sb.anonKey||'')}" placeholder="eyJhbGciOi…"/></div>
-        </div>
+      <div class="card reveal" style="--d:3;margin-bottom:16px"><div class="card-title">${icon('cloud')} Cloud Sync</div>
+        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Data har shop ki apni row mein Supabase par save hota hai (Vercel API ke through). Browser mein koi database key nahi hai — keys Vercel Environment Variables mein rehti hain.</p>
+        <div class="toggle-row"><div><b>Cloud Sync</b><div style="font-size:12px;color:var(--muted)">Auto-sync on every change</div></div><div class="switch ${sb.enabled?'on':''}" id="sbToggle" onclick="toggleCloud(this)"></div></div>
+        <div class="field" style="margin-top:12px"><label>This shop's ID</label><input value="${esc(shopId())}" readonly style="font-family:var(--mono);font-size:12px"/></div>
         <div id="sbStatus" style="font-size:12.5px;color:var(--muted);margin-top:12px;font-family:var(--mono)">${sb.enabled?'🟢 Sync ON':'⚪ Sync OFF'}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-          <button class="btn btn-sm" onclick="saveSupabaseConfig()">${icon('save')} Save Config</button>
-          <button class="btn btn-sm" onclick="testSupabase()">${icon('cloud')} Test Connection</button>
-          <button class="btn btn-sm" onclick="pushToSupabase()">${icon('upload')} Push to Cloud</button>
-          <button class="btn btn-sm" onclick="pullFromSupabase()">${icon('download')} Pull from Cloud</button>
+          <button class="btn btn-sm" onclick="testCloud()">${icon('cloud')} Test Connection</button>
+          <button class="btn btn-sm" onclick="pushToCloud()">${icon('upload')} Push to Cloud</button>
+          <button class="btn btn-sm" onclick="pullFromCloud()">${icon('download')} Pull from Cloud</button>
         </div>
       </div>
       <div class="card reveal" style="--d:4;margin-bottom:16px"><div class="card-title">${icon('lock')} Security</div>
@@ -1314,7 +1308,7 @@ function pageAdminSettings(){
         <div class="toggle-row"><div><b>Auto-lock Panel</b><div style="font-size:12px;color:var(--muted)">Lock after 10 min idle</div></div><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
       </div>
       <div class="card reveal" style="--d:5"><div class="card-title">${icon('database')} Data Management</div>
-        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Print OS v2.0 · Local + Supabase cloud backup.</p>
+        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Print OS v2.0 · Local + cloud backup.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportCSV()">⬇ Export Orders</button><button class="btn btn-danger" onclick="resetData()">${icon('trash')} Reset Data</button></div>
       </div>
     </div>
@@ -1333,21 +1327,16 @@ function saveAdminSettings(){
   state.shop.address=$('#asAddr').value; state.shop.gst=$('#asGst').value; state.shop.goal=Number($('#asGoal').value)||10000;
   log('⚙️','System settings updated by Admin'); save(); renderSidebar(); toast('System settings saved 🎉');
 }
-function toggleSupabase(el){
+function toggleCloud(el){
   el.classList.toggle('on');
-  state.supabase.enabled = el.classList.contains('on');
+  state.cloud.enabled = el.classList.contains('on');
   save();
-  const st = $('#sbStatus'); if (st) st.textContent = state.supabase.enabled ? '🟢 Sync ON' : '⚪ Sync OFF';
-  toast(state.supabase.enabled ? '☁️ Cloud sync ON' : '☁️ Cloud sync OFF', 'info', '☁️');
-  if (state.supabase.enabled) pushToSupabase(true);
-}
-function saveSupabaseConfig(){
-  state.supabase.url = $('#sbUrl').value.trim().replace(/\/$/,'');
-  state.supabase.anonKey = $('#sbKey').value.trim();
-  save(); toast('Supabase config saved 💾'); testSupabase();
+  const st = $('#sbStatus'); if (st) st.textContent = state.cloud.enabled ? '🟢 Sync ON' : '⚪ Sync OFF';
+  toast(state.cloud.enabled ? '☁️ Cloud sync ON' : '☁️ Cloud sync OFF', 'info', '☁️');
+  if (state.cloud.enabled) pushToCloud(true);
 }
 window.saveBranding=saveBranding; window.resetLogo=resetLogo; window.saveAdminSettings=saveAdminSettings;
-window.toggleSupabase=toggleSupabase; window.saveSupabaseConfig=saveSupabaseConfig;
+window.toggleCloud=toggleCloud;
 
 function pageAdminSubscription(){
   if(!adminGuard()) return '';
@@ -1484,14 +1473,14 @@ function welcomeMsg(c){
 }
 async function loadClients(){
   ADM.loading = true; ADM.error = '';
-  try { ADM.clients = (await sbRequest('printos_licenses?select=*&order=created_at.desc')) || []; }
+  try { ADM.clients = (await api('admin', { admin:true })) || []; }
   catch(e){ ADM.error = e.message; if (!ADM.clients) ADM.clients = []; }
   ADM.loading = false;
   if (currentRoute().startsWith('admin/clients')) render();
 }
 async function licWrite(id, body){
   try {
-    await sbRequest('printos_licenses?id=eq.' + encodeURIComponent(id), { method:'PATCH', headers:{...sbHeaders(), 'Prefer':'return=minimal'}, body: JSON.stringify(body) });
+    await api('admin?id=' + encodeURIComponent(id), { method:'PATCH', body, admin:true });
     await loadClients(); return true;
   } catch(e){ toast('Save failed: ' + e.message, 'error', '⚠️'); return false; }
 }
@@ -1565,7 +1554,7 @@ async function saveNewClient(){
     email:v('cl_email'), city:v('cl_city'), plan:v('cl_plan'), status:'active', note:v('cl_note'),
     expires_at: days ? new Date(Date.now() + days*86400000).toISOString() : null };
   try {
-    await sbRequest('printos_licenses', { method:'POST', headers:{...sbHeaders(), 'Prefer':'return=minimal'}, body: JSON.stringify(row) });
+    await api('admin', { method:'POST', body: row, admin:true });
     closeModal(); await loadClients();
     toast(`Client ban gaya · Code ${groupCode(row.code)}`, 'success', '🔑');
     location.hash = '#/admin/clients/' + row.id;
@@ -1682,7 +1671,7 @@ async function deleteClient(id){
   const c = ADM.clients.find(x=>x.id===id); if (!c) return;
   if (!confirm(`${c.shop_name} ko delete karein? Iska code hamesha ke liye band ho jayega.`)) return;
   try {
-    await sbRequest('printos_licenses?id=eq.' + encodeURIComponent(id), { method:'DELETE', headers: sbHeaders() });
+    await api('admin?id=' + encodeURIComponent(id), { method:'DELETE', admin:true });
     toast('Client delete ho gaya', 'info', '🗑️'); location.hash = '#/admin/clients'; await loadClients();
   } catch(e){ toast('Delete failed: ' + e.message, 'error', '⚠️'); }
 }
@@ -1980,19 +1969,8 @@ function init(){
         if(!location.hash) location.hash = '#/dashboard';
         render();
         setTimeout(()=> toast('Welcome to ' + (state.shop.name||'TRUE VENDO') + '! 🖨️', 'success', '👋'), 700);
-        // cloud: pull latest state from Supabase if available, else push local
-        if (state.supabase.enabled && state.supabase.url && state.supabase.anonKey){
-          sbRequest('printos_settings?key=eq.app_state&select=value').then(rows=>{
-            if (rows && rows.length && rows[0].value && rows[0].value.products){
-              state = rows[0].value;
-              state.shop = Object.assign({ name:'TRUE VENDO', tagline:'Your Trusted Local Vendor', logo:'assets/logo.png', primaryColor:'#DC2626' }, state.shop);
-              state.supabase = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SUPABASE)), state.supabase||{});
-              localStorage.setItem(LS_KEY, JSON.stringify(state));
-              applyBranding(); render();
-              toast('☁️ Synced with Supabase cloud', 'info', '☁️');
-            } else pushToSupabase(true);
-          }).catch(()=>{ /* offline — local mode continues */ });
-        }
+        // cloud: pull this shop's latest state if available, else push local
+        if (state.cloud && state.cloud.enabled) pullFromCloud(true);
       }, 350);
     }
   }, 110);

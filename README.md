@@ -1,6 +1,6 @@
 # 🖨️ TRUE VENDO · Print OS — Printing Studio Management Software
 
-**Theme:** Red & White · **Logo:** TRUE VENDO (changeable from Admin Panel) · **Cloud:** Supabase
+**Theme:** Red & White · **Logo:** TRUE VENDO (changeable from Admin Panel) · **Cloud:** Supabase (via Vercel API)
 
 A complete, fully-animated printing shop management system with a **multipage dashboard**, **sidebar + taskbar**, and a **password-protected Admin Panel**. Data auto-syncs to **Supabase** (same project as the hotel app — separate `printos_*` tables, hotel data untouched).
 
@@ -28,7 +28,7 @@ A complete, fully-animated printing shop management system with a **multipage da
 - Activity Logs — full audit trail
 - **System Settings:**
   - 🎨 **Branding** — upload your own **logo**, change **shop name**, **tagline**, and **theme color** (poora app usi color me badal jayega) + 8 preset colors
-  - ☁️ **Supabase** — URL + anon key config, Test Connection, Push/Pull cloud sync, auto-sync toggle
+  - ☁️ **Cloud Sync** — per-shop data, Test Connection, Push/Pull, auto-sync toggle (keys server par)
 
 ### 🎨 UI & Animation
 - **Red & White** premium theme (client requirement) + dark mode toggle
@@ -39,11 +39,25 @@ A complete, fully-animated printing shop management system with a **multipage da
 - Toast notifications, modals, confetti celebrations
 - Fully responsive (mobile sidebar drawer)
 
-## ☁️ Supabase Setup (already connected!)
-- Project: **Arena hotel** (`ypqzwkbiwnhefqqtqgog`) — same project, **alag `printos_*` tables**, hotel `arena_*` tables bilkul safe
-- Tables: `printos_settings, printos_orders, printos_customers, printos_products, printos_printers, printos_inventory, printos_staff, printos_logs`
-- App boot par cloud se latest data pull karta hai; har change auto-sync hota hai (Admin → System Settings → Supabase)
-- Schema file: [`supabase/schema.sql`](supabase/schema.sql) — fresh project me run karne ke liye
+## ☁️ Deploy on Vercel + Supabase (secure setup)
+
+Browser mein koi database key nahi hoti. Saara database access Vercel ke **serverless API** (`/api/*`) se hota hai.
+
+### 1. Supabase (ek hi project, `printos_*` tables)
+- SQL Editor me [`supabase/schema.sql`](supabase/schema.sql) run karein (tables + RLS lock). Hotel ke `arena_*` tables ko ye touch nahi karta.
+- Har install ka apna `shopId` hai → har shop ka data uski alag row (`shop:<id>`) me save hota hai, shops ka data mix nahi hota.
+
+### 2. Vercel
+1. Vercel → **Add New Project** → GitHub repo `techstudio-88/Print-os` import karein (Framework: **Other**, no build command).
+2. **Settings → Environment Variables** me add karein:
+   - `SUPABASE_URL` = `https://ypqzwkbiwnhefqqtqgog.supabase.co`
+   - `SUPABASE_SERVICE_ROLE_KEY` = Supabase → Project Settings → API → **service_role** key (secret — kisi ko na dikhayein, chat/GitHub me na daalein)
+   - `ADMIN_PASSWORD` = aapka admin password (default `codvex.dev`)
+3. **Deployments → Redeploy** karein.
+4. Check: `https://<your-site>/api/health` → `"supabaseConfigured": true` aana chahiye.
+
+### 3. Branch
+Vercel ko wo branch deploy karne do jisme ye code ho (Production Branch = `main`, ya is PR ko merge karein).
 
 ## 🚀 Run Locally
 ```bash
@@ -62,7 +76,10 @@ Or serve with any static server (VS Code Live Server, `npx serve`, etc.).
 ```
 index.html          — app shell (sidebar, taskbar, splash)
 css/style.css       — complete animated design system (Red & White)
-js/app.js           — SPA router, pages, charts, branding, Supabase sync
+js/app.js           — SPA router, pages, charts, branding, cloud sync client
+api/                — Vercel serverless functions (license, state, admin, health)
+lib/server.js       — server helpers (Supabase service client, rate limit)
+vercel.json         — Vercel static config
 assets/logo.png     — TRUE VENDO logo (circular, transparent)
 assets/favicon.png  — favicon
 supabase/schema.sql — database schema
@@ -78,4 +95,4 @@ Built with vanilla HTML/CSS/JS — zero dependencies, works offline (cloud sync 
 - Shop owner ka app har 60s me code verify karta hai → expire / block / rotate hone par payment popup dikhta hai; naya code daalne par chalu
 - Payment details: `js/app.js` me `const PAY = {...}` (UPI ID, WhatsApp number) — apni details daalein
 - Owner Settings → **Plan & Activation** (code enter) aur **Demo Data Reset** (shop profile/plan/code nahi hatega)
-- Setup: Supabase table `printos_licenses` (see `supabase/schema.sql`)
+- Codes Vercel API se verify hote hain; admin actions password-protected server endpoints se chalte hain

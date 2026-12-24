@@ -1,3 +1,5 @@
+-- TRUE VENDO Print OS schema. RLS is ON with NO policies: the browser (anon key) cannot read/write.
+-- The Vercel API uses SUPABASE_SERVICE_ROLE_KEY (bypasses RLS).
 -- ============================================================
 -- TRUE VENDO · Print OS — Supabase schema
 -- Project: Arena hotel (ypqzwkbiwnhefqqtqgog)
@@ -88,5 +90,4 @@ create table if not exists public.printos_licenses (
   rotated_at timestamptz not null default now()
 );
 alter table public.printos_licenses enable row level security;
-drop policy if exists printos_lic_all on public.printos_licenses;
-create policy printos_lic_all on public.printos_licenses for all to anon, authenticated using (true) with check (true);
+-- no anon policy on printos_licenses (server only)
