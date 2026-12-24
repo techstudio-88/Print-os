@@ -1,0 +1,7 @@
+{
+  "name": "true-vendo-print-os",
+  "version": "2.0.0",
+  "private": true,
+  "description": "TRUE VENDO — Print OS (static frontend + Vercel serverless API)",
+  "engines": { "node": ">=18" }
+}
