@@ -693,3 +693,8 @@ body.admin-mode .bell-wrap,body.admin-mode .taskbar-new,body.admin-mode .taskbar
 .gate-who{text-align:left;display:grid;gap:8px;margin:12px 0 16px;font-size:14px;color:var(--muted)}
 .gate-who b{color:var(--text)}
 .gate-bypass{margin-top:16px;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+
+/* ===== Rate card / inline inputs ===== */
+.rc-in{width:120px;max-width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line2);background:var(--panel);color:var(--text);font:inherit;font-size:13.5px}
+.rc-in:focus{outline:none;border-color:var(--red)}
+.card .table-wrap .rc-in{width:100px}

@@ -427,6 +427,9 @@ const MAIN_NAV = [
   {id:'queue', ico:'printer', label:'Print Queue', hash:'#/queue'},
   {id:'customers', ico:'users', label:'Customers', hash:'#/customers'},
   {id:'inventory', ico:'box', label:'Inventory', hash:'#/inventory'},
+  {id:'printers', ico:'printer', label:'Printers', hash:'#/printers'},
+  {id:'staff', ico:'users', label:'Staff', hash:'#/staff'},
+  {id:'logs', ico:'list', label:'Activity Logs', hash:'#/logs'},
   {id:'billing', ico:'card', label:'Billing', hash:'#/billing'},
   {id:'reports', ico:'chart', label:'Reports', hash:'#/reports'},
   {id:'settings', ico:'settings', label:'Settings', hash:'#/settings'},
@@ -589,6 +592,10 @@ function pageDashboard(){
 }
 
 let newOrderSel = { product:null, qty:1, customer:'', phone:'', file:null };
+function gstPct(){
+  const v = state.shop.gstRate;
+  return (v===undefined||v===null||v==='') ? 18 : Math.max(0, Math.min(28, Number(v)||0));
+}
 function pageNewOrder(){
   newOrderSel = { product:null, qty:1, customer:'', phone:'', file:null };
   return `
@@ -629,7 +636,7 @@ function pageNewOrder(){
         <div class="bill-row"><span>Unit Price</span><span id="billUnit">₹0</span></div>
         <div class="bill-row"><span>Quantity</span><span id="billQty">1</span></div>
         <div class="bill-row"><span>Subtotal</span><span id="billSub">₹0</span></div>
-        <div class="bill-row"><span>GST (18%)</span><span id="billGst">₹0</span></div>
+        <div class="bill-row"><span>GST (${gstPct()}%)</span><span id="billGst">₹0</span></div>
         <div class="bill-row total"><span>Total</span><span class="amt" id="billGrand">₹0</span></div>
       </div>
       <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center;margin-top:16px" onclick="placeOrder()">${icon('printer')} Place Order & Send to Queue</button>
@@ -648,7 +655,7 @@ function updateBill(){
   const qty = Math.max(1, Number($('#noQty')?.value||1));
   newOrderSel.qty = qty;
   const p = newOrderSel.product;
-  const unit = p?p.price:0, sub = unit*qty, gst = Math.round(sub*0.18), total = sub+gst;
+  const unit = p?p.price:0, sub = unit*qty, gst = Math.round(sub*gstPct()/100), total = sub+gst;
   if($('#billProduct')) $('#billProduct').textContent = p?p.name:'—';
   if($('#billUnit')) $('#billUnit').textContent = money(unit);
   if($('#billQty')) $('#billQty').textContent = qty;
@@ -662,7 +669,7 @@ function placeOrder(){
   const name = $('#noName').value.trim();
   if(!name){ toast('Customer name is required', 'error', '⚠️'); $('#noName').focus(); return; }
   const qty = newOrderSel.qty, p = newOrderSel.product;
-  const sub = p.price*qty, total = sub + Math.round(sub*0.18);
+  const sub = p.price*qty, total = sub + Math.round(sub*gstPct()/100);
   const id = 'ORD-' + (state.seq++);
   state.orders.unshift({id, customer:name, product:p.name, ico:p.ico, qty, amount:total, status:'In Queue', progress:0, date:todayStr(), due:$('#noDue').value||'Today', printer:'Auto-assign', file:newOrderSel.file});
   // upsert customer
@@ -873,7 +880,7 @@ function pageInventory(){
       <td class="stock-badge">${i.stock} <span style="color:var(--muted);font-size:11px">${i.unit}</span></td>
       <td>${progressBar(pct, low?'warn':'')}</td><td class="mono">${money(i.price)}</td>
       <td>${low?'<span class="pill pill-low">Low Stock</span>':'<span class="pill pill-online">In Stock</span>'}</td>
-      <td><div class="qty-ctrl"><button onclick="adjustStock('${i.id}',-1)">−</button><button onclick="adjustStock('${i.id}',1)">＋</button></div></td></tr>`;}).join('')}
+      <td><div class="row-actions"><div class="qty-ctrl"><button onclick="adjustStock('${i.id}',-1)">−</button><button onclick="adjustStock('${i.id}',1)">＋</button></div><button class="mini-btn" onclick="editInventory('${i.id}')">${icon('edit')}</button><button class="mini-btn danger" onclick="deleteItem('${i.id}')">${icon('trash')}</button></div></td></tr>`;}).join('')}
     </tbody></table></div>`;
 }
 function adjustStock(id, d){
@@ -881,6 +888,25 @@ function adjustStock(id, d){
   i.stock = Math.max(0, i.stock+d); save(); render();
   toast(`${i.name}: ${i.stock} ${i.unit}`, 'info', i.ico);
 }
+function editInventory(id){
+  const i = state.inventory.find(x=>x.id===id); if(!i) return;
+  openModal(`${modalHead(icon('edit')+' Edit Item')}
+    <div class="form-grid">
+      <div class="field"><label>Item Name</label><input id="ieName" value="${esc(i.name)}"/></div>
+      <div class="field"><label>Unit</label><input id="ieUnit" value="${esc(i.unit)}"/></div>
+      <div class="field"><label>Unit Price (₹)</label><input id="iePrice" type="number" min="0" value="${i.price}"/></div>
+      <div class="field"><label>Min Level</label><input id="ieMin" type="number" min="0" value="${i.min}"/></div>
+    </div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveInventoryEdit('${id}')">${icon('save')} Save</button></div>`);
+}
+function saveInventoryEdit(id){
+  const i = state.inventory.find(x=>x.id===id); if(!i) return;
+  const name = $('#ieName').value.trim(); if(!name){ toast('Item name required','error','⚠️'); return; }
+  i.name = name; i.unit = $('#ieUnit').value.trim() || i.unit;
+  i.price = Math.max(0, Number($('#iePrice').value)||0); i.min = Math.max(0, Number($('#ieMin').value)||0);
+  log('✏️', `Inventory updated: ${name}`); save(); closeModal(); render(); toast('Item updated 💾');
+}
+window.editInventory = editInventory; window.saveInventoryEdit = saveInventoryEdit;
 function restockModal(){
   openModal(`${modalHead(icon('upload')+' Restock / Add Item')}
     <div class="form-grid">
@@ -920,7 +946,7 @@ function pageBilling(){
 }
 function viewInvoice(id){
   const o = orderById(id); if(!o) return;
-  const sub = Math.round(o.amount/1.18), gst = o.amount-sub;
+  const sub = Math.round(o.amount/(1+gstPct()/100)), gst = o.amount-sub;
   openModal(`${modalHead(icon('receipt')+' Invoice — INV-'+o.id)}
     <div class="invoice">
       <div class="inv-head"><div style="display:flex;gap:12px;align-items:center"><img src="${esc(state.shop.logo||'assets/logo.png')}" alt="logo" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #FEE2E2;background:#fff"/><div><h2>${esc(state.shop.name)}</h2><div style="font-size:12.5px;color:#475569">${esc(state.shop.tagline||'')}<br>${esc(state.shop.address)}<br>📞 ${esc(state.shop.phone)} · GSTIN: ${esc(state.shop.gst)}</div></div></div>
@@ -928,7 +954,7 @@ function viewInvoice(id){
       <p style="font-size:13.5px;margin-bottom:12px"><b>Billed To:</b> ${esc(o.customer)}<br><b>Order:</b> ${o.id} · <b>Status:</b> ${o.status}</p>
       <table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead>
       <tbody><tr><td>${o.ico} ${esc(o.product)}</td><td>${o.qty}</td><td>${money(sub)}</td></tr></tbody></table>
-      <div style="text-align:right;font-size:13.5px;margin-top:10px">Subtotal: ${money(sub)}<br>GST (18%): ${money(gst)}</div>
+      <div style="text-align:right;font-size:13.5px;margin-top:10px">Subtotal: ${money(sub)}<br>GST (${gstPct()}%): ${money(gst)}</div>
       <div class="inv-total">TOTAL: ${money(o.amount)}</div>
       <p style="font-size:11.5px;color:#64748B;margin-top:12px;text-align:center">Thank you for your business! · Print OS</p>
     </div>
@@ -1002,6 +1028,51 @@ function pinCardHtml(){
     <div id="pinErr" class="pay-err"></div>
   </div>`;
 }
+function rateCardHtml(){
+  return `<div class="card reveal" style="--d:3;grid-column:1/-1">
+    <div class="card-title">${icon('tag')} Rate Card — service ke rates</div>
+    <p class="muted" style="font-size:13px;margin:6px 0 12px">Yahan ke rates New Order aur Billing mein turant lagu honge.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Service</th><th>Price (₹)</th><th>Unit</th><th>Turnaround</th><th></th></tr></thead>
+      <tbody>${state.products.map(p=>`<tr>
+        <td><b>${esc(p.ico)} ${esc(p.name)}</b></td>
+        <td><input class="rc-in" type="number" min="0" id="rc-price-${p.id}" value="${p.price}"/></td>
+        <td><input class="rc-in" id="rc-unit-${p.id}" value="${esc(p.unit)}"/></td>
+        <td><input class="rc-in" id="rc-time-${p.id}" value="${esc(p.time)}"/></td>
+        <td><button class="mini-btn danger" onclick="deleteProduct('${p.id}')">${icon('trash')}</button></td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="form-grid" style="margin-top:16px">
+      <div class="field"><label>Naya service</label><input id="rcNewName" placeholder="e.g. Business Card"/></div>
+      <div class="field"><label>Icon</label><input id="rcNewIco" placeholder="🖨️" maxlength="2"/></div>
+      <div class="field"><label>Price (₹)</label><input id="rcNewPrice" type="number" min="0" placeholder="0"/></div>
+      <div class="field"><label>Unit</label><input id="rcNewUnit" placeholder="per piece"/></div>
+      <div class="field"><label>Turnaround</label><input id="rcNewTime" placeholder="24 hrs"/></div>
+    </div>
+    <div class="row-actions" style="margin-top:14px">
+      <button class="btn" onclick="addService()">${icon('plus')} Add Service</button>
+      <button class="btn btn-primary" onclick="saveRateCard()">${icon('save')} Save Rate Card</button>
+    </div></div>`;
+}
+function saveRateCard(){
+  state.products.forEach(p=>{
+    const pr=$('#rc-price-'+p.id), u=$('#rc-unit-'+p.id), t=$('#rc-time-'+p.id);
+    if(pr) p.price = Math.max(0, Number(pr.value)||0);
+    if(u && u.value.trim()) p.unit = u.value.trim();
+    if(t && t.value.trim()) p.time = t.value.trim();
+  });
+  log('🏷️','Rate card updated'); save(); render(); toast('Rate card saved 💾');
+}
+function addService(){
+  const name = $('#rcNewName').value.trim(); if(!name){ toast('Service ka naam daalein','error','⚠️'); return; }
+  state.products.push({id:uid('p'), name, ico:$('#rcNewIco').value||'🖨️', price:Math.max(0, Number($('#rcNewPrice').value)||0), unit:$('#rcNewUnit').value.trim()||'per piece', time:$('#rcNewTime').value.trim()||'24 hrs'});
+  log('🏷️', `Service added: ${name}`); save(); render(); toast('Service added 🎉');
+}
+function deleteProduct(id){
+  if(!confirm('Ye service hata dein?')) return;
+  state.products = state.products.filter(p=>p.id!==id); save(); render(); toast('Service removed','info','🗑️');
+}
+window.saveRateCard = saveRateCard; window.addService = addService; window.deleteProduct = deleteProduct;
+
 function pageSettings(){
   const s = state.shop;
   return `
@@ -1009,6 +1080,7 @@ function pageSettings(){
   <div class="settings-grid">
     ${pinCardHtml()}
     ${brandingCardHtml()}
+    ${rateCardHtml()}
     <div class="card reveal" style="--d:0;grid-column:1/-1">
       <div class="card-title">${icon('key')} Plan & Activation</div>
       <div class="kv" style="margin:14px 0">
@@ -1050,6 +1122,7 @@ function pageSettings(){
         <div class="field"><label>Phone</label><input id="stPhone" value="${esc(s.phone)}"/></div>
         <div class="field"><label>Address</label><input id="stAddr" value="${esc(s.address)}"/></div>
         <div class="field"><label>GSTIN</label><input id="stGst" value="${esc(s.gst)}"/></div>
+        <div class="field"><label>GST Rate (%)</label><input id="stGstRate" type="number" min="0" max="28" value="${gstPct()}"/></div>
         <div class="field"><label>Daily Revenue Goal (₹)</label><input id="stGoal" type="number" value="${s.goal}"/></div>
         <button class="btn btn-primary" onclick="saveSettings()">${icon('save')} Save Settings</button>
       </div>
@@ -1180,6 +1253,7 @@ function saveSettings(){
   state.shop.name=$('#stName').value; state.shop.tagline=$('#stTagline')?$('#stTagline').value:state.shop.tagline;
   state.shop.owner=$('#stOwner').value; state.shop.phone=$('#stPhone').value;
   state.shop.address=$('#stAddr').value; state.shop.gst=$('#stGst').value; state.shop.goal=Number($('#stGoal').value)||10000;
+  state.shop.gstRate = Math.max(0, Math.min(28, Number($('#stGstRate').value)||0));
   log('⚙️','Shop settings updated'); save(); applyBranding(); renderSidebar(); toast('Settings saved 🎉');
 }
 function resetDemoData(){
@@ -1283,46 +1357,8 @@ function paintAdminHealth(){
 function adminLogout(){ sessionStorage.removeItem('printos_admin'); sessionStorage.removeItem('printos_admin_key'); toast('Admin panel locked 🔒','info','🔒'); location.hash='#/admin'; }
 window.adminLogout=adminLogout;
 
-function pageAdminOrders(){
-  if(!adminGuard()) return '';
-  return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('receipt')}</span><div style="flex:1"><h3>All Orders — Admin View</h3><p>Complete order history with full control</p></div><button class="btn btn-sm" onclick="exportCSV()">⬇ Export</button></div>
-  <div class="table-wrap reveal" style="--d:1"><table>
-    <thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Qty</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>${state.orders.map((o,i)=>`<tr style="animation-delay:${i*0.03}s"><td class="mono">${o.id}</td><td><b>${esc(o.customer)}</b></td><td>${o.ico} ${esc(o.product)}</td><td>${o.qty}</td><td class="mono" style="color:var(--cyan)">${money(o.amount)}</td><td>${o.date}</td><td>${statusPill(o.status)}</td><td><div class="row-actions"><button class="mini-btn" onclick="viewInvoice('${o.id}')">${icon('receipt')}</button><button class="mini-btn danger" onclick="deleteOrder('${o.id}');render()">${icon('trash')}</button></div></td></tr>`).join('')}</tbody>
-  </table></div>`;
-}
 
-function pageAdminPricing(){
-  if(!adminGuard()) return '';
-  return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('tag')}</span><div style="flex:1"><h3>Pricing / Rate Card</h3><p>Edit prices — changes apply instantly to New Order page</p></div></div>
-  <div class="table-wrap reveal" style="--d:1"><table>
-    <thead><tr><th>Product</th><th>Unit</th><th>Turnaround</th><th>Price (₹)</th><th>Actions</th></tr></thead>
-    <tbody>${state.products.map((p,i)=>`<tr style="animation-delay:${i*0.03}s"><td><b>${p.ico} ${esc(p.name)}</b></td><td>${esc(p.unit)}</td><td>${esc(p.time)}</td>
-      <td><input type="number" value="${p.price}" id="price-${p.id}" style="width:110px;padding:8px 10px;border-radius:9px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font-family:var(--mono)"/></td>
-      <td><button class="mini-btn" onclick="updatePrice('${p.id}')">${icon('save')} Save</button></td></tr>`).join('')}
-    </tbody></table></div>
-  <div class="card reveal" style="--d:2;margin-top:16px"><div class="card-title">${icon('plus')} Add New Product</div>
-    <div class="form-grid" style="margin-top:14px">
-      <div class="field"><label>Product Name</label><input id="npName" placeholder="e.g. Photo Frame"/></div>
-      <div class="field"><label>Icon (emoji)</label><input id="npIco" placeholder="🖼️" maxlength="2"/></div>
-      <div class="field"><label>Price (₹)</label><input id="npPrice" type="number" placeholder="499"/></div>
-      <div class="field"><label>Unit</label><input id="npUnit" placeholder="per piece"/></div>
-    </div>
-    <button class="btn btn-primary" style="margin-top:14px" onclick="addProduct()">${icon('plus')} Add Product</button>
-  </div>`;
-}
-function updatePrice(id){ const p=state.products.find(x=>x.id===id); p.price=Number($('#price-'+id).value)||p.price; log('🏷️',`Price updated: ${p.name} → ${money(p.price)}`); save(); toast(`${p.name} price updated`); }
-function addProduct(){
-  const name=$('#npName').value.trim(); if(!name){toast('Product name required','error','⚠️');return;}
-  state.products.push({id:uid('p'), name, ico:$('#npIco').value||'🖨️', price:Number($('#npPrice').value)||0, unit:$('#npUnit').value||'per piece', time:'24 hrs'});
-  log('➕',`New product added: ${name}`); save(); render(); toast('Product added 🎉');
-}
-window.updatePrice=updatePrice; window.addProduct=addProduct;
-
-function pageAdminPrinters(){
-  if(!adminGuard()) return '';
+function pagePrinters(){
   return `
   <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('printer')}</span><div style="flex:1"><h3>Printer Management</h3><p>Toggle status, refill ink & monitor jobs</p></div><button class="btn btn-sm btn-primary" onclick="addPrinter()">${icon('plus')} Add Printer</button></div>
   <div class="printer-grid">
@@ -1352,8 +1388,7 @@ function addPrinter(){
 }
 window.togglePrinter=togglePrinter; window.refillInk=refillInk; window.addPrinter=addPrinter;
 
-function pageAdminStaff(){
-  if(!adminGuard()) return '';
+function pageStaff(){
   return `
   <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('users')}</span><div style="flex:1"><h3>Staff & Users</h3><p>Manage team members and their roles</p></div><button class="btn btn-sm btn-primary" onclick="staffModal()">${icon('plus')} Add Staff</button></div>
   <div class="table-wrap reveal" style="--d:1"><table>
@@ -1383,22 +1418,10 @@ function toggleStaff(id){ const s=state.staff.find(x=>x.id===id); s.status=s.sta
 function deleteStaff(id){ if(!confirm('Remove this staff member?'))return; state.staff=state.staff.filter(x=>x.id!==id); save(); render(); toast('Staff removed','info','🗑️'); }
 window.staffModal=staffModal; window.saveStaff=saveStaff; window.toggleStaff=toggleStaff; window.deleteStaff=deleteStaff;
 
-function pageAdminInventory(){
-  if(!adminGuard()) return '';
-  return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('box')}</span><div style="flex:1"><h3>Inventory Control</h3><p>Admin-level stock management</p></div><button class="btn btn-sm btn-primary" onclick="restockModal()">${icon('plus')} Add Item</button></div>
-  <div class="table-wrap reveal" style="--d:1"><table>
-    <thead><tr><th>Item</th><th>Stock</th><th>Min Level</th><th>Unit Price</th><th>Stock Value</th><th>Actions</th></tr></thead>
-    <tbody>${state.inventory.map((i,idx)=>`<tr style="animation-delay:${idx*0.03}s"><td><b>${i.ico} ${esc(i.name)}</b></td>
-      <td class="stock-badge">${i.stock} ${i.unit}</td><td>${i.min}</td><td class="mono">${money(i.price)}</td><td class="mono" style="color:var(--cyan)">${money(i.stock*i.price)}</td>
-      <td><div class="row-actions"><button class="mini-btn" onclick="adjustStock('${i.id}',10)">＋10</button><button class="mini-btn" onclick="adjustStock('${i.id}',-10)">−10</button><button class="mini-btn danger" onclick="deleteItem('${i.id}')">${icon('trash')}</button></div></td></tr>`).join('')}
-    </tbody></table></div>`;
-}
 function deleteItem(id){ if(!confirm('Delete this item?'))return; state.inventory=state.inventory.filter(x=>x.id!==id); save(); render(); toast('Item deleted','info','🗑️'); }
 window.deleteItem=deleteItem;
 
-function pageAdminLogs(){
-  if(!adminGuard()) return '';
+function pageLogs(){
   return `
   <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('list')}</span><div style="flex:1"><h3>Activity Logs</h3><p>Complete audit trail of studio actions</p></div><button class="btn btn-sm" onclick="clearLogs()">${icon('trash')} Clear Logs</button></div>
   <div class="card reveal" style="--d:1"><div class="log-list">
@@ -1408,49 +1431,6 @@ function pageAdminLogs(){
 function clearLogs(){ state.logs=[]; save(); render(); toast('Logs cleared','info','🧹'); }
 window.clearLogs=clearLogs;
 
-function pageAdminSettings(){
-  if(!adminGuard()) return '';
-  const s = state.shop, sb = state.cloud;
-  const presets = ['#DC2626','#2563EB','#16A34A','#7C3AED','#EA580C','#DB2777','#0891B2','#111827'];
-  return `
-  <div class="admin-banner reveal" style="--d:0"><span class="ab-ico">${icon('settings')}</span><div style="flex:1"><h3>System Settings</h3><p>Branding, shop identity, Supabase cloud & security — sab kuch yahan se change karo</p></div></div>
-  <div class="settings-grid">
-    <div>
-      <div class="card reveal" style="--d:2"><div class="card-title">${icon('home')} Shop Identity</div>
-        <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
-          <div class="field"><label>Owner</label><input id="asOwner" value="${esc(s.owner)}"/></div>
-          <div class="field"><label>Phone</label><input id="asPhone" value="${esc(s.phone)}"/></div>
-          <div class="field"><label>Address</label><input id="asAddr" value="${esc(s.address)}"/></div>
-          <div class="field"><label>GSTIN</label><input id="asGst" value="${esc(s.gst)}"/></div>
-          <div class="field"><label>Daily Goal (₹)</label><input id="asGoal" type="number" value="${s.goal}"/></div>
-          <button class="btn btn-primary" onclick="saveAdminSettings()">${icon('save')} Save Shop Details</button>
-        </div>
-      </div>
-    </div>
-    <div>
-      <div class="card reveal" style="--d:3;margin-bottom:16px"><div class="card-title">${icon('cloud')} Cloud Sync</div>
-        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Data har shop ki apni row mein Supabase par save hota hai (Vercel API ke through). Browser mein koi database key nahi hai — keys Vercel Environment Variables mein rehti hain.</p>
-        <div class="toggle-row"><div><b>Cloud Sync</b><div style="font-size:12px;color:var(--muted)">Auto-sync on every change</div></div><div class="switch ${sb.enabled?'on':''}" id="sbToggle" onclick="toggleCloud(this)"></div></div>
-        <div class="field" style="margin-top:12px"><label>This shop's ID</label><input value="${esc(shopId())}" readonly style="font-family:var(--mono);font-size:12px"/></div>
-        <div id="sbStatus" style="font-size:12.5px;color:var(--muted);margin-top:12px;font-family:var(--mono)">${sb.enabled?'🟢 Sync ON':'⚪ Sync OFF'}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-          <button class="btn btn-sm" onclick="testCloud()">${icon('cloud')} Test Connection</button>
-          <button class="btn btn-sm" onclick="pushToCloud()">${icon('upload')} Push to Cloud</button>
-          <button class="btn btn-sm" onclick="pullFromCloud()">${icon('download')} Pull from Cloud</button>
-        </div>
-      </div>
-      <div class="card reveal" style="--d:4;margin-bottom:16px"><div class="card-title">${icon('lock')} Security</div>
-        <div class="toggle-row"><div><b>Admin Password Protection</b><div style="font-size:12px;color:var(--muted)">Password: codvex.dev</div></div><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
-        <div class="toggle-row"><div><b>Two-Factor Auth</b><div style="font-size:12px;color:var(--muted)">Extra login verification</div></div><div class="switch" onclick="this.classList.toggle('on');toast('2FA preference saved','info','🔐')"></div></div>
-        <div class="toggle-row"><div><b>Auto-lock Panel</b><div style="font-size:12px;color:var(--muted)">Lock after 10 min idle</div></div><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
-      </div>
-      <div class="card reveal" style="--d:5"><div class="card-title">${icon('database')} Data Management</div>
-        <p style="color:var(--muted);font-size:13px;margin:10px 0 14px">Print OS v2.0 · Local + cloud backup.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="exportCSV()">⬇ Export Orders</button><button class="btn btn-danger" onclick="resetData()">${icon('trash')} Reset Data</button></div>
-      </div>
-    </div>
-  </div>`;
-}
 function saveBranding(){
   state.shop.name = $('#asName').value.trim() || 'TRUE VENDO';
   state.shop.tagline = $('#asTagline').value.trim() || 'Your Trusted Local Vendor';
@@ -1459,11 +1439,6 @@ function saveBranding(){
   toast('Branding saved — poora app update ho gaya! 🎉');
 }
 function resetLogo(){ state.shop.logo = 'assets/logo.png'; save(); applyBranding(); const p=$('#logoPreview'); if(p) p.src='assets/logo.png'; toast('TRUE VENDO logo reset','info','↩️'); }
-function saveAdminSettings(){
-  state.shop.owner=$('#asOwner').value; state.shop.phone=$('#asPhone').value;
-  state.shop.address=$('#asAddr').value; state.shop.gst=$('#asGst').value; state.shop.goal=Number($('#asGoal').value)||10000;
-  log('⚙️','System settings updated by Admin'); save(); renderSidebar(); toast('System settings saved 🎉');
-}
 function toggleCloud(el){
   el.classList.toggle('on');
   state.cloud.enabled = el.classList.contains('on');
@@ -1472,7 +1447,7 @@ function toggleCloud(el){
   toast(state.cloud.enabled ? '☁️ Cloud sync ON' : '☁️ Cloud sync OFF', 'info', '☁️');
   if (state.cloud.enabled) pushToCloud(true);
 }
-window.saveBranding=saveBranding; window.resetLogo=resetLogo; window.saveAdminSettings=saveAdminSettings;
+window.saveBranding=saveBranding; window.resetLogo=resetLogo; 
 window.toggleCloud=toggleCloud;
 
 const ADM_PLANS = { data:null };
@@ -1552,17 +1527,9 @@ function blockNow(){
   save(); render();
   toast('App blocked 🔒', 'info', '🔒');
 }
-function savePlanPrices(){
-  const s = state.subscription;
-  s.plans.starter.price = Number($('#ppStarter').value) || 999;
-  s.plans.pro.price = Number($('#ppPro').value) || 1999;
-  log('💳', 'Plan pricing updated');
-  save(); render();
-  toast('Plan pricing saved 💾');
-}
 function activateCustomDays(){ activatePlan(state.subscription.plan, Number($('#customDays').value)||30); }
 window.activatePlan = activatePlan; window.startTrial = startTrial; window.extendTrial = extendTrial;
-window.blockNow = blockNow; window.savePlanPrices = savePlanPrices; window.activateCustomDays = activateCustomDays;
+window.blockNow = blockNow; window.activateCustomDays = activateCustomDays;
 
 /* ================= ADMIN: Client Manager (owner-side licensing) ================= */
 const ADM = { clients:null, loading:false, error:'', filter:'all', q:'' };
@@ -1935,9 +1902,9 @@ window.showOrderQR = showOrderQR; window.copyText = copyText; window.trackLookup
 const PAGES = {
   'dashboard':pageDashboard, 'new-order':pageNewOrder, 'orders':pageOrders, 'queue':pageQueue,
   'customers':pageCustomers, 'inventory':pageInventory, 'billing':pageBilling, 'reports':pageReports, 'settings':pageSettings,
+  'printers':pagePrinters, 'staff':pageStaff, 'logs':pageLogs,
   'admin':()=> isAdmin()?pageAdminDash():pageAdminLogin(),
-  'admin-orders':pageAdminOrders, 'admin-pricing':pageAdminPricing, 'admin-printers':pageAdminPrinters,
-  'admin-staff':pageAdminStaff, 'admin-inventory':pageAdminInventory, 'admin-logs':pageAdminLogs, 'admin-settings':pageAdminSettings, 'admin-plans':pageAdminPlans,
+  'admin-plans':pageAdminPlans,
   'admin-clients':pageAdminClients,
 };
 function render(){
