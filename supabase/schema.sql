@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS public.printos_logs (
   created_at timestamptz DEFAULT now()
 );
 
--- Row Level Security: open policies for anon key (demo app, no auth)
+-- Row Level Security: enabled, no policies (server-only via service_role)
 ALTER TABLE public.printos_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.printos_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.printos_customers ENABLE ROW LEVEL SECURITY;
